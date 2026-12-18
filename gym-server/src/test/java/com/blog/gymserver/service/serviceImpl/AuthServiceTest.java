@@ -1,5 +1,6 @@
 package com.blog.gymserver.service.serviceImpl;
 
+import com.blog.constant.RedisKeyConstant;
 import com.blog.gymserver.utils.WxApiClient;
 import com.blog.gymserver.utils.WxSession;
 import com.blog.pojo.dto.MemberLoginDTO;
@@ -48,6 +49,6 @@ class AuthServiceTest {
         assertNotNull(vo.getMemberId());
         // Redis 里必须能查到同一个 token
         assertEquals(vo.getToken(),
-                redisTemplate.opsForValue().get(AuthServiceImpl.TOKEN_KEY_PREFIX + vo.getMemberId()));
+                redisTemplate.opsForValue().get(RedisKeyConstant.loginTokenKey(vo.getMemberId())));
     }
 }
