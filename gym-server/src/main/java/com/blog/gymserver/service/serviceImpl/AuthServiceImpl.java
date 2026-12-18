@@ -1,6 +1,7 @@
 package com.blog.gymserver.service.serviceImpl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.blog.constant.RedisKeyConstant;
 import com.blog.enums.MemberStatusEnum;
 import com.blog.enums.MemberTypeEnum;
 import com.blog.exception.BusinessException;
@@ -14,7 +15,6 @@ import com.blog.gymserver.utils.WxSession;
 import com.blog.pojo.dto.MemberLoginDTO;
 import com.blog.pojo.entity.Member;
 import com.blog.pojo.vo.MemberLoginVO;
-import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -27,9 +27,6 @@ import java.time.LocalDateTime;
 @Slf4j
 @Service
 public class AuthServiceImpl implements AuthService {
-
-    //redis登陆key前缀,拦截器校验的时候得用同一个
-    public static final String TOKEN_KEY_PREFIX = "login:token:";
 
     private final WxApiClient wxApiClient;
     private final MemberMapper memberMapper;
@@ -58,13 +55,19 @@ public class AuthServiceImpl implements AuthService {
             checkStatus(member);
             refreshLoginInfo(member,dto);
         }
+        //签发token并写入redis登录态
+        return issueToken(member);
+    }
+
+    @Override
+    public MemberLoginVO issueToken(Member member) {
         //签发token,payload只放memberId
         String token = JwtUtil.createJWT(jwtProperties.getSecret()
                 ,jwtProperties.getExpire().toMillis()
                 ,member.getId());
 
         //写入redis,存允许访问的名单
-        redisTemplate.opsForValue().set(TOKEN_KEY_PREFIX+member.getId(),token
+        redisTemplate.opsForValue().set(RedisKeyConstant.loginTokenKey(member.getId()),token
                 ,jwtProperties.getExpire());
 
         //返回VO
