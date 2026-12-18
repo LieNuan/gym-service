@@ -13,6 +13,7 @@ import com.blog.gymserver.service.MemberService;
 import com.blog.gymserver.utils.MemberNoUtil;
 import com.blog.pojo.dto.MemberBindMobileDTO;
 import com.blog.pojo.dto.MemberCreateDTO;
+import com.blog.pojo.dto.MemberOpenCardDTO;
 import com.blog.pojo.dto.MemberQueryDTO;
 import com.blog.pojo.dto.MemberRenewDTO;
 import com.blog.pojo.entity.Member;
@@ -238,6 +239,41 @@ public class MemberServiceImpl implements MemberService {
         log.info("会员认领成功，空壳 memberId={} 合并到档案 memberId={}, memberType={}",
                 currentId, target.getId(), target.getMemberType());
         return authService.issueToken(target);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public MemberVO openCard(MemberOpenCardDTO dto) {
+        Long memberId = UserContext.getMemberId();
+        if (memberId == null) {
+            throw new BusinessException("未登录");
+        }
+        Member member = memberMapper.selectById(memberId);
+        if (member == null) {
+            throw new BusinessException("会员不存在");
+        }
+        if (MemberStatusEnum.CANCELLED.getCode().equals(member.getStatus())) {
+            throw new BusinessException("账号已注销，请联系前台");
+        }
+        if (MemberStatusEnum.FROZEN.getCode().equals(member.getStatus())) {
+            throw new BusinessException("账号已被冻结，请联系前台");
+        }
+
+        //未到期从原到期日往后叠加，非会员或已过期从今天算
+        LocalDate base = member.getCardExpireDate() == null
+                || member.getCardExpireDate().isBefore(LocalDate.now())
+                ? LocalDate.now() : member.getCardExpireDate();
+        member.setMemberType(dto.getMemberType());
+        if (member.getCardStartDate() == null) {
+            member.setCardStartDate(LocalDate.now());
+        }
+        member.setCardExpireDate(calcExpireDate(base, dto.getMemberType()));
+        member.setStatus(MemberStatusEnum.NORMAL.getCode());
+        memberMapper.updateById(member);
+        //模拟支付：这里不接支付网关，直接开卡成功
+        log.info("小程序在线开卡成功，memberId={}, memberType={}, cardExpireDate={}",
+                memberId, dto.getMemberType(), member.getCardExpireDate());
+        return toVO(member);
     }
 
     // 实体转 VO：翻译枚举、计算剩余天数

@@ -2,6 +2,7 @@ package com.blog.gymserver.controller.user;
 
 import com.blog.gymserver.service.MemberService;
 import com.blog.pojo.dto.MemberBindMobileDTO;
+import com.blog.pojo.dto.MemberOpenCardDTO;
 import com.blog.pojo.vo.MemberLoginVO;
 import com.blog.pojo.vo.MemberVO;
 import com.blog.result.Result;
@@ -35,5 +36,12 @@ public class MemberAppController {
     public Result<MemberLoginVO> bindMobile(@RequestBody @Valid MemberBindMobileDTO dto) {
         log.info("小程序绑定手机号，mobile={}", dto.getMobile());
         return Result.success(memberService.bindMobile(dto));
+    }
+
+    //在线开卡（模拟支付），开卡成功后直接返回最新会员信息
+    @PostMapping("/open-card")
+    public Result<MemberVO> openCard(@RequestBody @Valid MemberOpenCardDTO dto) {
+        log.info("小程序在线开卡，memberType={}", dto.getMemberType());
+        return Result.success(memberService.openCard(dto));
     }
 }

@@ -2,6 +2,7 @@ package com.blog.gymserver.service;
 
 import com.blog.pojo.dto.MemberBindMobileDTO;
 import com.blog.pojo.dto.MemberCreateDTO;
+import com.blog.pojo.dto.MemberOpenCardDTO;
 import com.blog.pojo.dto.MemberQueryDTO;
 import com.blog.pojo.dto.MemberRenewDTO;
 import com.blog.pojo.vo.MemberLoginVO;
@@ -23,4 +24,7 @@ public interface MemberService {
 
     //绑定手机号：后台已开卡的档案被当前微信认领，返回新token
     MemberLoginVO bindMobile(MemberBindMobileDTO dto);
+
+    //小程序在线开卡（模拟支付），非会员开卡、已会员则顺延
+    MemberVO openCard(MemberOpenCardDTO dto);
 }

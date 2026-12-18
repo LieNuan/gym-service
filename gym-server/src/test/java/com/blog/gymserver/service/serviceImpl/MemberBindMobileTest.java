@@ -11,8 +11,10 @@ import com.blog.gymserver.utils.WxSession;
 import com.blog.pojo.dto.MemberBindMobileDTO;
 import com.blog.pojo.dto.MemberCreateDTO;
 import com.blog.pojo.dto.MemberLoginDTO;
+import com.blog.pojo.dto.MemberOpenCardDTO;
 import com.blog.pojo.entity.Member;
 import com.blog.pojo.vo.MemberLoginVO;
+import com.blog.pojo.vo.MemberVO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
@@ -92,6 +95,34 @@ class MemberBindMobileTest {
 
         // 清理：逻辑删除这条测试记录
         memberMapper.deleteById(createdId);
+        redisTemplate.delete(RedisKeyConstant.loginTokenKey(memberId));
+    }
+
+    /** 非会员在线开卡：开卡后立刻变成有效会员，操作校验放行 */
+    @Test
+    void openCard_shouldUpgradeNoneMemberAndPassGuard() {
+        String openid = "test_opencard_openid_" + System.currentTimeMillis();
+        Long memberId = loginAsNewMember(openid);
+        UserContext.setMemberId(memberId);
+
+        // 开卡前是非会员，操作被拦
+        assertThrows(BusinessException.class, () -> memberGuard.requireActiveMember());
+
+        // 在线开年卡（模拟支付）
+        MemberOpenCardDTO dto = new MemberOpenCardDTO();
+        dto.setMemberType(3);
+        MemberVO vo = memberService.openCard(dto);
+        assertEquals(3, vo.getMemberType());
+        assertEquals("年卡", vo.getMemberTypeName());
+        assertEquals(0, vo.getStatus());
+        assertNotNull(vo.getCardExpireDate());
+        assertTrue(vo.getRemainDays() > 0);
+
+        // 开卡后同一个会员可以正常操作
+        assertEquals(memberId, memberGuard.requireActiveMember().getId());
+
+        // 清理：逻辑删除这条测试记录
+        memberMapper.deleteById(memberId);
         redisTemplate.delete(RedisKeyConstant.loginTokenKey(memberId));
     }
 
