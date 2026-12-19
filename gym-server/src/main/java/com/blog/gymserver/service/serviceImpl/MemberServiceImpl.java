@@ -14,6 +14,7 @@ import com.blog.gymserver.utils.MemberNoUtil;
 import com.blog.pojo.dto.MemberBindMobileDTO;
 import com.blog.pojo.dto.MemberCreateDTO;
 import com.blog.pojo.dto.MemberOpenCardDTO;
+import com.blog.pojo.dto.MemberProfileUpdateDTO;
 import com.blog.pojo.dto.MemberQueryDTO;
 import com.blog.pojo.dto.MemberRenewDTO;
 import com.blog.pojo.entity.Member;
@@ -176,6 +177,26 @@ public class MemberServiceImpl implements MemberService {
             throw new BusinessException("会员不存在");
         }
         return toVO(member);
+    }
+
+    @Override
+    public MemberVO updateProfile(MemberProfileUpdateDTO dto) {
+        // memberId 由拦截器写入，接口层不接受前端传 id
+        Long memberId = UserContext.getMemberId();
+        if (memberId == null) {
+            throw new BusinessException("未登录");
+        }
+        Member member = memberMapper.selectById(memberId);
+        if (member == null) {
+            throw new BusinessException("会员不存在");
+        }
+        // copyProperties 会把 null 字段也盖到 member 上，但 updateById 忽略 null 字段，
+        // 等效于「传了才更新」的部分更新语义
+        BeanUtils.copyProperties(dto, member);
+        memberMapper.updateById(member);
+        log.info("会员编辑资料，memberId={}", memberId);
+        // 重新查一次再转 VO：内存里的 member 被 null 覆盖过，直接转会把没传的字段显示成空
+        return toVO(memberMapper.selectById(memberId));
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.blog.gymserver.service;
 import com.blog.pojo.dto.MemberBindMobileDTO;
 import com.blog.pojo.dto.MemberCreateDTO;
 import com.blog.pojo.dto.MemberOpenCardDTO;
+import com.blog.pojo.dto.MemberProfileUpdateDTO;
 import com.blog.pojo.dto.MemberQueryDTO;
 import com.blog.pojo.dto.MemberRenewDTO;
 import com.blog.pojo.vo.MemberLoginVO;
@@ -21,6 +22,9 @@ public interface MemberService {
     PageResult<MemberVO> pageQuery(MemberQueryDTO memberQueryDTO);
 
     MemberVO getProfile();
+
+    //小程序编辑个人资料：传了才更新，不传保持原值
+    MemberVO updateProfile(MemberProfileUpdateDTO dto);
 
     //绑定手机号：后台已开卡的档案被当前微信认领，返回新token
     MemberLoginVO bindMobile(MemberBindMobileDTO dto);

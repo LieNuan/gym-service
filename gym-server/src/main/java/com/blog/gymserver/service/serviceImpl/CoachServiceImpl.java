@@ -10,6 +10,7 @@ import com.blog.pojo.dto.CoachCreateDTO;
 import com.blog.pojo.dto.CoachQueryDTO;
 import com.blog.pojo.dto.CoachUpdateDTO;
 import com.blog.pojo.entity.Coach;
+import com.blog.pojo.vo.AppCoachVO;
 import com.blog.pojo.vo.CoachVO;
 import com.blog.result.PageResult;
 import lombok.RequiredArgsConstructor;
@@ -117,6 +118,24 @@ public class CoachServiceImpl implements CoachService {
         return toVO(coach);
     }
 
+    @Override
+    public List<AppCoachVO> listAppCoaches() {
+        // 只查在职教练，排序与管理端一致：sort 升序 + id 降序兜底，避免翻页重复漏数据
+        List<Coach> coaches = coachMapper.selectList(new LambdaQueryWrapper<Coach>()
+                .eq(Coach::getStatus, CoachStatusEnum.ON_JOB.getCode())
+                .orderByAsc(Coach::getSort)
+                .orderByDesc(Coach::getId));
+        return coaches.stream()
+                .map(this::toAppVO)
+                .toList();
+    }
+
+    //小程序端精简展示对象：手机号、备注等管理字段不暴露
+    private AppCoachVO toAppVO(Coach coach) {
+        AppCoachVO vo = new AppCoachVO();
+        BeanUtils.copyProperties(coach, vo);
+        return vo;
+    }
 
     private CoachVO toVO(Coach coach){
             CoachVO vo = new CoachVO();
