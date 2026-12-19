@@ -22,6 +22,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 // 只管小程序端，后台接口暂不鉴权
                 .addPathPatterns("/api/app/**")
                 // 登录接口必须放行，否则永远登不进来
-                .excludePathPatterns("/api/app/auth/login");
+                .excludePathPatterns("/api/app/auth/login")
+                // 课程排期列表免登录可见，未登录用户也能浏览课程页
+                .excludePathPatterns("/api/app/courses");
     }
 }
