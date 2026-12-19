@@ -8,6 +8,7 @@ import com.blog.pojo.vo.ScheduleBatchResultVO;
 import com.blog.pojo.vo.ScheduleVO;
 import com.blog.result.PageResult;
 import com.blog.result.Result;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ public class ScheduleController {
 
     private final CourseScheduleService courseScheduleService;
 
+    @Operation(summary = "分页查询排期")
     @GetMapping("/page")
     public Result<PageResult<ScheduleVO>> pageQuery(@ParameterObject ScheduleQueryDTO scheduleQueryDTO) {
         log.info("分页查询排期，page={}, pageSize={}, date={}, courseId={}, coachId={}, status={}",
@@ -32,6 +34,7 @@ public class ScheduleController {
         return Result.success(courseScheduleService.pageQuery(scheduleQueryDTO));
     }
 
+    @Operation(summary = "新增排期")
     @PostMapping
     public Result<ScheduleVO> save(@RequestBody @Valid ScheduleCreateDTO scheduleCreateDTO) {
         log.info("新增排期:courseId={},coachId={},startTime={}", scheduleCreateDTO.getCourseId(),
@@ -39,6 +42,7 @@ public class ScheduleController {
         return Result.success(courseScheduleService.save(scheduleCreateDTO));
     }
 
+    @Operation(summary = "批量生成排期")
     @PostMapping("/batch")
     public Result<ScheduleBatchResultVO> batchCreate(@RequestBody @Valid ScheduleBatchCreateDTO scheduleBatchCreateDTO) {
         log.info("批量生成排期:courseId={},startDate={},daysOfWeek={},startTimes={}", scheduleBatchCreateDTO.getCourseId(),
@@ -47,6 +51,7 @@ public class ScheduleController {
         return Result.success(courseScheduleService.batchCreate(scheduleBatchCreateDTO));
     }
 
+    @Operation(summary = "取消排期")
     @DeleteMapping("/{id}")
     public Result<ScheduleVO> cancel(@PathVariable Long id) {
         log.info("取消排期:id={}", id);

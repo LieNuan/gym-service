@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -71,21 +72,25 @@ public class CourseServiceImpl implements CourseService {
     }
 
     @Override
-    public CourseVO save(CourseCreateDTO courseCreateDTO) {
+    public Long save(CourseCreateDTO courseCreateDTO) {
         // coach_id 没有外键约束，数据库不会拦，必须在入库前校验教练是否存在且在职
         validateCoach(courseCreateDTO.getType(), courseCreateDTO.getCoachId());
         Course course = new Course();
         BeanUtils.copyProperties(courseCreateDTO, course);
         // 以下字段表结构是 Not Null，前端不传时在这里补默认值
         course.setDuration(course.getDuration() == null ? 60 : course.getDuration());
-        course.setCapacity(course.getCapacity() == null ? 10 : course.getCapacity());
+        // 私教是 1 对 1 教学，默认容量 1；团课默认 10
+        if (course.getCapacity() == null) {
+            course.setCapacity(CourseTypeEnum.PRIVATE.getCode().equals(course.getType()) ? 1 : 10);
+        }
         course.setPrice(course.getPrice() == null ? BigDecimal.ZERO : course.getPrice());
         course.setLevel(course.getLevel() == null ? CourseLevelEnum.UNLIMITED.getCode() : course.getLevel());
         course.setSort(course.getSort() == null ? 0 : course.getSort());
         // 新增的课程默认上架
         course.setStatus(CourseStatusEnum.ON_SHELF.getCode());
         courseMapper.insert(course);
-        return toVO(courseMapper.selectById(course.getId()));
+        // 遵循教练模块约定：新增只返回自增主键，省掉回查；前端需要完整数据走分页查询
+        return course.getId();
     }
 
     @Override
@@ -98,39 +103,52 @@ public class CourseServiceImpl implements CourseService {
             throw new BusinessException("课程已下架");
         }
         // 下架是状态变更，不做物理删除，排期表还在引用这个 course_id
+        // 只更新 status 一列，避免全字段提交把并发修改的其他字段用旧值覆盖
+        courseMapper.update(null, new LambdaUpdateWrapper<Course>()
+                .eq(Course::getId, id)
+                .set(Course::getStatus, CourseStatusEnum.OFF_SHELF.getCode()));
         course.setStatus(CourseStatusEnum.OFF_SHELF.getCode());
-        courseMapper.updateById(course);
         return toVO(course);
     }
 
     @Override
+    @Transactional
     public CourseVO update(Long id, CourseUpdateDTO courseUpdateDTO) {
         Course course = courseMapper.selectById(id);
         if (course == null) {
             throw new BusinessException("课程不存在");
         }
         // 从团课改成私教时 coachId 由空变有值，同样要走一遍教练校验
-        validateCoach(courseUpdateDTO.getType(), courseUpdateDTO.getCoachId());
-        BeanUtils.copyProperties(courseUpdateDTO, course);
-        courseMapper.updateById(course);
+        // 校验时顺手拿到教练对象，姓名直接复用，省掉最后回查数据库
+        Coach coach = validateCoach(courseUpdateDTO.getType(), courseUpdateDTO.getCoachId());
+        // 部分更新：只提交 DTO 里实际传入的字段，避免全字段提交覆盖并发修改的其他列
+        Course forUpdate = new Course();
+        BeanUtils.copyProperties(courseUpdateDTO, forUpdate);
+        forUpdate.setId(id);
+        courseMapper.updateById(forUpdate);
         // 从私教改回团课时 coachId 传 null，updateById 默认忽略 null 字段，这里显式清空
-        if (course.getCoachId() == null) {
+        // 与上面的 updateById 是两次写库，@Transactional 保证原子性
+        if (courseUpdateDTO.getCoachId() == null) {
             courseMapper.update(null, new LambdaUpdateWrapper<Course>()
                     .eq(Course::getId, id)
                     .set(Course::getCoachId, null));
         }
-        return toVO(courseMapper.selectById(id));
+        // 用内存数据组装 VO，不再回查数据库
+        BeanUtils.copyProperties(courseUpdateDTO, course);
+        Map<Long, String> coachNameMap = coach == null ? Map.of() : Map.of(coach.getId(), coach.getName());
+        return toVO(course, coachNameMap);
     }
 
     /**
      * 校验课程与教练的绑定关系：私教必须绑定教练，绑定前教练必须存在且在职
+     * 校验通过返回教练对象供调用方复用，未绑定教练时返回 null
      */
-    private void validateCoach(Integer type, Long coachId) {
+    private Coach validateCoach(Integer type, Long coachId) {
         if (CourseTypeEnum.PRIVATE.getCode().equals(type) && coachId == null) {
             throw new BusinessException("私教课程必须绑定教练");
         }
         if (coachId == null) {
-            return;
+            return null;
         }
         Coach coach = coachMapper.selectById(coachId);
         if (coach == null) {
@@ -139,6 +157,7 @@ public class CourseServiceImpl implements CourseService {
         if (CoachStatusEnum.RESIGNED.getCode().equals(coach.getStatus())) {
             throw new BusinessException("该教练已离职，无法绑定");
         }
+        return coach;
     }
 
     /**

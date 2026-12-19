@@ -10,7 +10,7 @@ import jakarta.validation.Valid;
 public interface CourseService {
     PageResult<CourseVO> pageQuery(CourseQueryDTO courseQueryDTO);
 
-    CourseVO save(@Valid CourseCreateDTO courseCreateDTO);
+    Long save(@Valid CourseCreateDTO courseCreateDTO);
 
     CourseVO delete(Long id);
 

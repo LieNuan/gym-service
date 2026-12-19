@@ -57,6 +57,7 @@ public class CourseScheduleServiceImpl implements CourseScheduleService {
             pageSize = 100;
         }
         LambdaQueryWrapper<CourseSchedule> wrapper = new LambdaQueryWrapper<>();
+        // 日期筛选用 [当天0点, 次日0点) 左闭右开区间，一次圈出该天所有排期
         if (scheduleQueryDTO.getDate() != null) {
             wrapper.ge(CourseSchedule::getStartTime, scheduleQueryDTO.getDate().atStartOfDay())
                     .lt(CourseSchedule::getStartTime, scheduleQueryDTO.getDate().plusDays(1).atStartOfDay());
@@ -127,6 +128,7 @@ public class CourseScheduleServiceImpl implements CourseScheduleService {
                 ? (course.getCapacity() == null ? 10 : course.getCapacity())
                 : batchCreateDTO.getCapacity();
         LocalDate startDate = batchCreateDTO.getStartDate();
+        // 以开始日为基准的一整周，[基准日0点, 7天后0点) 左闭右开
         LocalDateTime weekStart = startDate.atStartOfDay();
         LocalDateTime weekEnd = startDate.plusDays(7).atStartOfDay();
 
@@ -166,6 +168,8 @@ public class CourseScheduleServiceImpl implements CourseScheduleService {
                     skipReasons.add(startTime.format(SKIP_TIME_FORMATTER) + " 已存在排期，跳过");
                     continue;
                 }
+                // 区间重叠公式：新开始 < 旧结束 且 新结束 > 旧开始，两个条件同时成立即重叠
+                // 用严格比较，上一场结束时间刚好等于下一场开始时间不算冲突
                 boolean conflict = busyRanges.stream()
                         .anyMatch(range -> startTime.isBefore(range[1]) && endTime.isAfter(range[0]));
                 if (conflict) {
@@ -213,6 +217,7 @@ public class CourseScheduleServiceImpl implements CourseScheduleService {
     @Override
     public List<ScheduleVO> listByDate(LocalDate date, Integer type) {
         LocalDate targetDate = date == null ? LocalDate.now() : date;
+        // [当天0点, 次日0点) 左闭右开区间，只查这一天状态正常的排期，按开始时间正序
         List<CourseSchedule> schedules = courseScheduleMapper.selectList(new LambdaQueryWrapper<CourseSchedule>()
                 .eq(CourseSchedule::getStatus, ScheduleStatusEnum.NORMAL.getCode())
                 .eq(type != null, CourseSchedule::getCourseType, type)

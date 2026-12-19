@@ -3,6 +3,7 @@ package com.blog.gymserver.controller.user;
 import com.blog.gymserver.service.CourseScheduleService;
 import com.blog.pojo.vo.ScheduleVO;
 import com.blog.result.Result;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +28,7 @@ public class CourseAppController {
 
     private final CourseScheduleService courseScheduleService;
 
+    @Operation(summary = "按日期查询课程排期")
     @GetMapping
     public Result<List<ScheduleVO>> listByDate(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
