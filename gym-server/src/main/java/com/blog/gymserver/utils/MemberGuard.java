@@ -36,6 +36,15 @@ public class MemberGuard {
         if (member == null) {
             throw new BusinessException("会员不存在");
         }
+        return validateMember(member);
+    }
+
+    /**
+     * 校验会员档案本身的状态：冻结、注销、未开卡、卡过期都不放行
+     * 小程序端从登录态取会员走 requireActiveMember，管理端（如入场核销）按手机号查出来后走这里，
+     * 两端共用同一套规则，避免校验逻辑写两份以后改漏
+     */
+    public Member validateMember(Member member) {
         if (MemberStatusEnum.FROZEN.getCode().equals(member.getStatus())) {
             throw new BusinessException("账号已被冻结，请联系前台");
         }
