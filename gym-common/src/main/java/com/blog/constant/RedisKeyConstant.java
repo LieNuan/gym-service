@@ -4,10 +4,16 @@ package com.blog.constant;
 
 public class RedisKeyConstant {
     private static final String LOGIN_TOKEN_PREFIX = "login:token:";
+    // 管理端登录态与小程序端 key 前缀分开，互不干扰，也避免两端 token 串用
+    private static final String ADMIN_TOKEN_PREFIX = "admin:token:";
     private RedisKeyConstant() {}
 
     public static String loginTokenKey(Long memberId) {
         return LOGIN_TOKEN_PREFIX + memberId;
+    }
+
+    public static String adminTokenKey(Long adminId) {
+        return ADMIN_TOKEN_PREFIX + adminId;
     }
 
 }

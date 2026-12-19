@@ -129,6 +129,8 @@ CREATE TABLE IF NOT EXISTS `t_booking` (
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '预约时间',
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
+  -- 同一会员同一排期只允许一条记录：重复预约的并发兜底，取消后复用原记录
+  UNIQUE KEY `uk_member_schedule` (`member_id`,`schedule_id`),
   KEY `idx_member_status` (`member_id`,`status`),
   KEY `idx_schedule_status` (`schedule_id`,`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='课程预约表';
@@ -148,3 +150,19 @@ CREATE TABLE IF NOT EXISTS `t_checkin` (
   KEY `idx_member_time` (`member_id`,`checkin_time`),
   KEY `idx_schedule` (`schedule_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='签到记录表';
+
+-- -------------------------------------------------------------
+-- 7. 后台管理员表
+-- 注意：本表没有 deleted 列，实体 AdminUser 不能声明 deleted 字段
+-- -------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `t_admin_user` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `username` varchar(32) NOT NULL COMMENT '登录账号',
+  `password` varchar(100) NOT NULL COMMENT 'BCrypt加密后的密码',
+  `nickname` varchar(64) NOT NULL DEFAULT '' COMMENT '显示姓名',
+  `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态：0启用 1禁用',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_username` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='后台管理员表';

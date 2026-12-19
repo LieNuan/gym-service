@@ -54,7 +54,8 @@ public class LoginInterceptor implements HandlerInterceptor {
             throw new BusinessException("登陆已过期,请重新登录!");
         }
         String cached = redisTemplate.opsForValue().get(RedisKeyConstant.loginTokenKey(memberId));
-        if(StringUtils.isEmpty(cached)){
+        // key 不存在或值和请求带的 token 不一致（重新登录后旧 token 作废）都拦截
+        if(StringUtils.isEmpty(cached) || !cached.equals(token)){
             throw new BusinessException("登陆已失效,请重新登录!");
         }
         //写入ThreadLocal
