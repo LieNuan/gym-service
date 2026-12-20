@@ -1,0 +1,70 @@
+<!--pages/course/course.wxml--><!-- 课程排期页 -->
+<view class="page">
+  <!-- 日期条 -->
+  <scroll-view class="date-bar" scroll-x>
+    <view
+      wx:for="{{dates}}"
+      wx:key="value"
+      class="date-item {{item.value === activeDate ? 'date-item-active' : ''}}"
+      data-value="{{item.value}}"
+      bindtap="handleSwitchDate"
+    >
+      <text class="date-label">{{item.label}}</text>
+      <text class="date-day">{{item.day}}</text>
+    </view>
+  </scroll-view>
+
+  <!-- 类型筛选 -->
+  <view class="filter-row">
+    <view class="type-bar">
+      <view
+        wx:for="{{typeTabs}}"
+        wx:key="value"
+        class="type-item {{item.value === activeType ? 'type-item-active' : ''}}"
+        data-value="{{item.value}}"
+        bindtap="handleSwitchType"
+      >
+        {{item.label}}
+      </view>
+    </view>
+    <text wx:if="{{loaded && !loadError}}" class="count-text">共 {{list.length}} 场</text>
+  </view>
+
+  <!-- 排期列表 -->
+  <view class="list">
+    <view
+      wx:for="{{list}}"
+      wx:key="scheduleId"
+      class="course-card"
+      data-id="{{item.scheduleId}}"
+      bindtap="handleTapCourse"
+    >
+      <view class="course-head">
+        <view class="course-title-row">
+          <text class="course-name">{{item.courseName}}</text>
+          <text wx:if="{{item.courseTypeName}}" class="course-type">{{item.courseTypeName}}</text>
+        </view>
+        <text class="course-status status-{{item.statusType}}">{{item.statusText}}</text>
+      </view>
+      <view class="course-meta">
+        <text class="course-coach">教练 {{item.coachName || '待定'}}</text>
+        <text class="course-time">{{item.timeText}}{{item.durationText ? ' · ' + item.durationText : ''}}</text>
+      </view>
+      <view class="course-foot">
+        <text class="course-room">地点 {{item.roomText}}</text>
+        <text class="course-remain">剩余 {{item.remain}} / {{item.capacity}} 个名额</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{loaded && !loadError && list.length === 0}}" class="empty">
+    <text class="empty-title">当天暂无排期</text>
+    <text class="empty-desc">换个日期或类型看看</text>
+  </view>
+
+  <view wx:if="{{loaded && loadError}}" class="empty">
+    <text class="empty-title">排期加载失败</text>
+    <text class="empty-desc">请检查网络或后端服务是否启动</text>
+    <view class="retry-btn" bindtap="handleRetry">重新加载</view>
+  </view>
+</view>

@@ -1,0 +1,284 @@
+/**pages/mine/mine.wxss**/
+.profile-card {
+  padding: 32rpx;
+}
+
+.profile-row {
+  display: flex;
+  align-items: center;
+}
+
+.avatar {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 50%;
+  background-color: #e5e7eb;
+  flex-shrink: 0;
+}
+
+.avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  font-size: 40rpx;
+  font-weight: 600;
+}
+
+.profile-info {
+  margin-left: 24rpx;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.nickname-row {
+  display: flex;
+  align-items: center;
+}
+
+.nickname {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #111827;
+}
+
+.member-badge {
+  margin-left: 12rpx;
+  padding: 2rpx 14rpx;
+  border-radius: 16rpx;
+  background-color: #f3f4f6;
+  font-size: 20rpx;
+  color: #6b7280;
+  flex-shrink: 0;
+}
+
+.member-badge-active {
+  background-color: #111827;
+  color: #ffffff;
+}
+
+.member-no {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #9ca3af;
+}
+
+.mobile-text {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: #9ca3af;
+}
+
+.edit-link {
+  font-size: 24rpx;
+  color: #6b7280;
+  flex-shrink: 0;
+}
+
+.meta-row {
+  margin-top: 32rpx;
+  padding-top: 28rpx;
+  border-top: 1rpx solid #f3f4f6;
+  display: flex;
+}
+
+.meta-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.meta-value {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #111827;
+}
+
+.meta-label {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #9ca3af;
+}
+
+.expire-row {
+  margin-top: 28rpx;
+  padding-top: 24rpx;
+  border-top: 1rpx solid #f3f4f6;
+  display: flex;
+  justify-content: space-between;
+}
+
+.expire-label {
+  font-size: 26rpx;
+  color: #6b7280;
+}
+
+.expire-value {
+  font-size: 26rpx;
+  color: #111827;
+}
+
+.tip {
+  margin-top: 24rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: #9ca3af;
+}
+
+/* 资料摘要 */
+.info-card {
+  margin-top: 24rpx;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #111827;
+}
+
+.info-grid {
+  margin-top: 24rpx;
+  display: flex;
+}
+
+.info-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.info-value {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #111827;
+}
+
+.info-label {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #9ca3af;
+}
+
+.bind-card {
+  margin-top: 24rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.card-type-row {
+  margin-top: 20rpx;
+  display: flex;
+}
+
+.card-type {
+  flex: 1;
+  margin-right: 16rpx;
+  padding: 20rpx 8rpx;
+  border: 2rpx solid #e5e7eb;
+  border-radius: 16rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.card-type:last-child {
+  margin-right: 0;
+}
+
+.card-type-active {
+  border-color: #111827;
+  background-color: #f3f4f6;
+}
+
+.card-type-label {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #111827;
+}
+
+.card-type-duration {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #6b7280;
+}
+
+.card-type-desc {
+  margin-top: 8rpx;
+  font-size: 18rpx;
+  color: #9ca3af;
+  text-align: center;
+}
+
+.bind-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #111827;
+}
+
+.bind-desc {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #9ca3af;
+}
+
+.bind-input {
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  background-color: #f9fafb;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+  color: #111827;
+}
+
+/* 快捷服务 */
+.menu-card {
+  margin-top: 24rpx;
+  padding: 8rpx 32rpx;
+}
+
+.menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 28rpx 0;
+}
+
+.menu-row + .menu-row {
+  border-top: 1rpx solid #f3f4f6;
+}
+
+.menu-title {
+  font-size: 28rpx;
+  color: #111827;
+}
+
+.menu-arrow {
+  font-size: 22rpx;
+  color: #9ca3af;
+}
+
+.btn {
+  margin-top: 24rpx;
+  font-size: 28rpx;
+  border-radius: 16rpx;
+}
+
+.btn-primary {
+  background-color: #111827;
+  color: #ffffff;
+}
+
+.btn-plain {
+  background-color: #ffffff;
+  color: #6b7280;
+}

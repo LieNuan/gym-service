@@ -1,0 +1,98 @@
+<!--pages/index/index.wxml-->
+<view class="page">
+  <view class="hero">
+    <view class="hero-row">
+      <view class="hero-text">
+        <text class="hero-greeting">{{greeting}}</text>
+        <text class="hero-sub">{{subTitle}}</text>
+      </view>
+      <text class="hero-date">{{dateText}}</text>
+    </view>
+  </view>
+
+  <!-- 会员卡概览 -->
+  <view class="member-card member-{{memberState}}" bindtap="goMine">
+    <view class="member-info">
+      <text class="member-title">{{memberTitle}}</text>
+      <text class="member-desc">{{memberDesc}}</text>
+    </view>
+    <text class="member-action">{{memberAction}}</text>
+  </view>
+
+  <!-- 快捷入口 -->
+  <view class="quick-grid">
+    <view
+      wx:for="{{menus}}"
+      wx:key="key"
+      class="quick-item"
+      data-action="{{item.action}}"
+      bindtap="handleMenuTap"
+    >
+      <view class="quick-icon quick-{{item.key}}">{{item.badge}}</view>
+      <text class="quick-title">{{item.title}}</text>
+      <text class="quick-desc">{{item.desc}}</text>
+    </view>
+  </view>
+
+  <!-- 今日课程 -->
+  <view class="section">
+    <view class="section-head">
+      <text class="section-title">今日课程</text>
+      <text class="section-more" bindtap="goCourse">全部排期 ›</text>
+    </view>
+    <view wx:if="{{courses.length > 0}}" class="course-list">
+      <view
+        wx:for="{{courses}}"
+        wx:key="scheduleId"
+        class="course-item {{item.disabled ? 'course-item-dim' : ''}}"
+        bindtap="goCourse"
+      >
+        <view class="course-time-box">
+          <text class="course-clock">{{item.timeText}}</text>
+          <text wx:if="{{item.typeName}}" class="course-type">{{item.typeName}}</text>
+        </view>
+        <view class="course-info">
+          <text class="course-name">{{item.courseName}}</text>
+          <text class="course-meta">{{item.coachName || '教练待定'}} · {{item.room || '地点待定'}}</text>
+        </view>
+        <text class="course-status {{item.disabled ? 'status-dim' : 'status-ok'}}">{{item.statusText}}</text>
+      </view>
+    </view>
+    <view wx:elif="{{courseLoaded}}" class="empty-block">
+      <text class="empty-title">今天暂无课程排期</text>
+      <text class="empty-desc">去课程页看看未来几天的安排</text>
+    </view>
+    <view wx:else class="empty-block">
+      <text class="empty-desc">正在加载今日课程...</text>
+    </view>
+  </view>
+
+  <!-- 教练团队 -->
+  <view class="section">
+    <view class="section-head">
+      <text class="section-title">教练团队</text>
+      <text class="section-more" bindtap="goCoach">全部教练 ›</text>
+    </view>
+    <scroll-view wx:if="{{coaches.length > 0}}" class="coach-scroll" scroll-x>
+      <view wx:for="{{coaches}}" wx:key="id" class="coach-card" bindtap="goCoach">
+        <image
+          wx:if="{{item.avatarUrl}}"
+          class="coach-avatar"
+          src="{{item.avatarUrl}}"
+          mode="aspectFill"
+        ></image>
+        <view wx:else class="coach-avatar coach-avatar-fallback">{{item.initial}}</view>
+        <text class="coach-name">{{item.name}}</text>
+        <text class="coach-title">{{item.title || '教练'}}</text>
+        <text class="coach-specialty">{{item.specialty || '全能指导'}}</text>
+      </view>
+    </scroll-view>
+    <view wx:elif="{{coachLoaded}}" class="empty-block">
+      <text class="empty-title">暂无在职教练</text>
+      <text class="empty-desc">教练团队正在集结中</text>
+    </view>
+    <view wx:else class="empty-block">
+      <text class="empty-desc">正在加载教练团队...</text>
+    </view>
+  </view>
+</view>

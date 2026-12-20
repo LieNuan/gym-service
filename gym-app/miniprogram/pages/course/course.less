@@ -1,0 +1,187 @@
+/**pages/course/course.wxss**/
+.date-bar {
+  white-space: nowrap;
+  height: 120rpx;
+}
+
+.date-item {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 112rpx;
+  height: 120rpx;
+  margin-right: 16rpx;
+  border-radius: 20rpx;
+  background-color: #ffffff;
+  vertical-align: top;
+  box-shadow: 0 6rpx 18rpx rgba(17, 24, 39, 0.05);
+}
+
+.date-item-active {
+  background-color: #111827;
+}
+
+.date-label {
+  font-size: 24rpx;
+  color: #6b7280;
+}
+
+.date-day {
+  margin-top: 8rpx;
+  font-size: 26rpx;
+  color: #111827;
+}
+
+.date-item-active .date-label,
+.date-item-active .date-day {
+  color: #ffffff;
+}
+
+.filter-row {
+  margin-top: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.type-bar {
+  display: flex;
+}
+
+.type-item {
+  padding: 12rpx 32rpx;
+  margin-right: 16rpx;
+  border-radius: 32rpx;
+  background-color: #ffffff;
+  font-size: 26rpx;
+  color: #6b7280;
+}
+
+.type-item-active {
+  background-color: #111827;
+  color: #ffffff;
+}
+
+.count-text {
+  font-size: 22rpx;
+  color: #9ca3af;
+}
+
+.list {
+  margin-top: 24rpx;
+}
+
+.course-card {
+  background-color: #ffffff;
+  border-radius: 24rpx;
+  padding: 28rpx 32rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 8rpx 24rpx rgba(17, 24, 39, 0.06);
+}
+
+.course-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.course-title-row {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  overflow: hidden;
+  margin-right: 16rpx;
+}
+
+.course-name {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #111827;
+}
+
+.course-type {
+  margin-left: 12rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 12rpx;
+  background-color: #f3f4f6;
+  font-size: 20rpx;
+  color: #6b7280;
+  flex-shrink: 0;
+}
+
+.course-status {
+  font-size: 22rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 20rpx;
+  flex-shrink: 0;
+}
+
+.status-ok {
+  color: #047857;
+  background-color: #ecfdf5;
+}
+
+.status-dim {
+  color: #9ca3af;
+  background-color: #f3f4f6;
+}
+
+.status-booked {
+  color: #1d4ed8;
+  background-color: #eff6ff;
+}
+
+.course-meta {
+  margin-top: 16rpx;
+  display: flex;
+  justify-content: space-between;
+  font-size: 26rpx;
+  color: #6b7280;
+}
+
+.course-foot {
+  margin-top: 20rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid #f3f4f6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.course-room {
+  font-size: 24rpx;
+  color: #6b7280;
+}
+
+.course-remain {
+  font-size: 24rpx;
+  color: #9ca3af;
+}
+
+.empty {
+  margin-top: 140rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.empty-title {
+  font-size: 30rpx;
+  color: #6b7280;
+}
+
+.empty-desc {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: #9ca3af;
+}
+
+.retry-btn {
+  margin-top: 28rpx;
+  padding: 14rpx 48rpx;
+  border-radius: 32rpx;
+  background-color: #111827;
+  color: #ffffff;
+  font-size: 26rpx;
+}

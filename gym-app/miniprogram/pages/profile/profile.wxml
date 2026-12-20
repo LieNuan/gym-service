@@ -1,0 +1,76 @@
+<!--pages/profile/profile.wxml-->
+<view class="page">
+  <view class="card account-card">
+    <view class="account-row">
+      <text class="account-label">会员卡号</text>
+      <text class="account-value">{{memberNo || '--'}}</text>
+    </view>
+    <view class="account-row">
+      <text class="account-label">绑定手机</text>
+      <text class="account-value">{{mobile || '未绑定'}}</text>
+    </view>
+  </view>
+
+  <view class="card form-card">
+    <view class="form-title">基础资料</view>
+
+    <view class="form-item">
+      <text class="form-label">昵称</text>
+      <input
+        class="form-input"
+        placeholder="请输入昵称"
+        maxlength="64"
+        value="{{nickname}}"
+        bindinput="handleNicknameInput"
+      />
+    </view>
+
+    <view class="form-item">
+      <text class="form-label">性别</text>
+      <view class="gender-row">
+        <view
+          wx:for="{{genderOptions}}"
+          wx:key="value"
+          class="gender-item {{gender === item.value ? 'gender-item-active' : ''}}"
+          data-value="{{item.value}}"
+          bindtap="handleSelectGender"
+        >
+          {{item.label}}
+        </view>
+      </view>
+    </view>
+
+    <view class="form-item">
+      <text class="form-label">身高（cm）</text>
+      <input
+        class="form-input"
+        type="digit"
+        placeholder="例如 175"
+        maxlength="6"
+        value="{{heightInput}}"
+        bindinput="handleHeightInput"
+      />
+    </view>
+
+    <view class="form-item">
+      <text class="form-label">目标体重（kg）</text>
+      <input
+        class="form-input"
+        type="digit"
+        placeholder="例如 65"
+        maxlength="6"
+        value="{{targetWeightInput}}"
+        bindinput="handleTargetWeightInput"
+      />
+    </view>
+  </view>
+
+  <button
+    class="btn-primary"
+    loading="{{saving}}"
+    disabled="{{saving || loading}}"
+    bindtap="handleSave"
+  >保存资料</button>
+
+  <view class="tip">身高与目标体重用于训练参考，可随时修改</view>
+</view>

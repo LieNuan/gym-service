@@ -1,0 +1,62 @@
+<!--pages/booking/booking.wxml-->
+<view class="page">
+  <!-- 状态筛选 -->
+  <scroll-view class="tab-bar" scroll-x>
+    <view
+      wx:for="{{tabs}}"
+      wx:key="value"
+      class="tab-item {{item.value === activeStatus ? 'tab-item-active' : ''}}"
+      data-value="{{item.value}}"
+      bindtap="handleSwitchTab"
+    >
+      {{item.label}}
+    </view>
+  </scroll-view>
+
+  <text wx:if="{{loaded}}" class="summary-text">共 {{total}} 条预约记录</text>
+
+  <!-- 预约列表 -->
+  <view class="list">
+    <view wx:for="{{list}}" wx:key="bookingId" class="booking-card">
+      <view class="booking-head">
+        <view class="booking-title">
+          <text class="course-name">{{item.courseName || '课程信息已失效'}}</text>
+          <text wx:if="{{item.courseTypeName}}" class="course-type">{{item.courseTypeName}}</text>
+        </view>
+        <text class="booking-status status-{{item.statusType}}">{{item.statusText}}</text>
+      </view>
+
+      <view class="booking-meta">
+        <text class="meta-label">上课时间</text>
+        <text class="meta-value">{{item.dateText}} {{item.timeText}}</text>
+      </view>
+      <view class="booking-meta">
+        <text class="meta-label">教练</text>
+        <text class="meta-value">{{item.coachName || '待定'}}</text>
+      </view>
+      <view class="booking-meta">
+        <text class="meta-label">地点</text>
+        <text class="meta-value">{{item.roomText}}</text>
+      </view>
+
+      <view wx:if="{{item.cancelInfoText}}" class="cancel-info">
+        <text class="cancel-info-text">{{item.cancelInfoText}}</text>
+      </view>
+
+      <view class="booking-foot">
+        <text class="created-text">预约于 {{item.createdText}}</text>
+        <view wx:if="{{item.canCancel}}" class="cancel-btn" data-id="{{item.bookingId}}" catchtap="handleCancel">
+          取消预约
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{loaded && list.length === 0}}" class="empty">
+    <text class="empty-title">暂无预约记录</text>
+    <text class="empty-desc">去课程页挑一节喜欢的课吧</text>
+    <view class="go-btn" bindtap="goCourse">去约课</view>
+  </view>
+
+  <view wx:if="{{list.length > 0 && !hasMore}}" class="list-end">没有更多了</view>
+</view>

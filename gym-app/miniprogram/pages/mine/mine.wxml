@@ -1,0 +1,130 @@
+<!--pages/mine/mine.wxml-->
+<view class="page">
+  <view class="card profile-card">
+    <view class="profile-row">
+      <image
+        wx:if="{{profile && profile.avatarUrl}}"
+        class="avatar"
+        src="{{profile.avatarUrl}}"
+        mode="aspectFill"
+      ></image>
+      <view wx:else class="avatar avatar-fallback">F</view>
+      <view class="profile-info">
+        <view class="nickname-row">
+          <text class="nickname">{{(profile && profile.nickname) || '未设置昵称'}}</text>
+          <text class="member-badge {{isActive ? 'member-badge-active' : ''}}">{{memberBadge}}</text>
+        </view>
+        <text class="member-no">卡号 {{(profile && profile.memberNo) || '--'}}</text>
+        <text class="mobile-text">手机 {{mobileText}}</text>
+      </view>
+      <text class="edit-link" bindtap="goProfile">编辑</text>
+    </view>
+
+    <view class="meta-row">
+      <view class="meta-item">
+        <text class="meta-value">{{(profile && profile.memberTypeName) || '非会员'}}</text>
+        <text class="meta-label">会员类型</text>
+      </view>
+      <view class="meta-item">
+        <text class="meta-value">{{profile ? profile.remainDays : '--'}}</text>
+        <text class="meta-label">剩余天数</text>
+      </view>
+      <view class="meta-item">
+        <text class="meta-value">{{(profile && profile.statusName) || '--'}}</text>
+        <text class="meta-label">状态</text>
+      </view>
+    </view>
+
+    <view class="expire-row">
+      <text class="expire-label">到期日</text>
+      <text class="expire-value">{{(profile && profile.cardExpireDate) || '--'}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="tip">正在加载会员信息...</view>
+
+  <!-- 基础资料摘要 -->
+  <view class="card info-card" bindtap="goProfile">
+    <view class="card-head">
+      <text class="card-title">我的资料</text>
+      <text class="edit-link">去编辑 ›</text>
+    </view>
+    <view class="info-grid">
+      <view class="info-item">
+        <text class="info-value">{{genderText}}</text>
+        <text class="info-label">性别</text>
+      </view>
+      <view class="info-item">
+        <text class="info-value">{{heightText}}</text>
+        <text class="info-label">身高</text>
+      </view>
+      <view class="info-item">
+        <text class="info-value">{{targetWeightText}}</text>
+        <text class="info-label">目标体重</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 非会员开通、已过期会员续费，走同一个在线开卡接口 -->
+  <view wx:if="{{profile && canOpenCard}}" class="card bind-card">
+    <text class="bind-title">{{openCardTitle}}</text>
+    <text class="bind-desc">{{openCardDesc}}</text>
+    <view class="card-type-row">
+      <view
+        wx:for="{{cardTypes}}"
+        wx:key="value"
+        class="card-type {{selectedType === item.value ? 'card-type-active' : ''}}"
+        data-value="{{item.value}}"
+        bindtap="handleSelectType"
+      >
+        <text class="card-type-label">{{item.label}}</text>
+        <text class="card-type-duration">{{item.duration}}</text>
+        <text class="card-type-desc">{{item.desc}}</text>
+      </view>
+    </view>
+    <button
+      class="btn btn-primary"
+      loading="{{opening}}"
+      disabled="{{opening}}"
+      bindtap="handleOpenCard"
+    >{{profile.memberType == 0 ? '立即开通' : '立即续费'}}</button>
+  </view>
+
+  <view wx:if="{{profile && !profile.mobile}}" class="card bind-card">
+    <text class="bind-title">绑定手机号</text>
+    <text class="bind-desc">已在前台开卡的，绑定开卡手机号即可同步会员类型和到期日</text>
+    <input
+      class="bind-input"
+      type="number"
+      maxlength="11"
+      placeholder="请输入手机号"
+      value="{{mobileInput}}"
+      bindinput="handleMobileInput"
+    />
+    <button
+      class="btn btn-primary"
+      loading="{{binding}}"
+      disabled="{{binding}}"
+      bindtap="handleBindMobile"
+    >绑定并同步会员卡</button>
+  </view>
+
+  <!-- 快捷服务 -->
+  <view class="card menu-card">
+    <view class="menu-row" bindtap="goCourse">
+      <text class="menu-title">课程排期</text>
+      <text class="menu-arrow">查看近期团课与私教 ›</text>
+    </view>
+    <view class="menu-row" bindtap="goBooking">
+      <text class="menu-title">我的预约</text>
+      <text class="menu-arrow">预约记录与取消 ›</text>
+    </view>
+    <view class="menu-row" bindtap="goCoach">
+      <text class="menu-title">教练团队</text>
+      <text class="menu-arrow">了解教练擅长方向 ›</text>
+    </view>
+  </view>
+
+  <button class="btn btn-primary" bindtap="handleReLogin">重新登录</button>
+  <button class="btn btn-plain" bindtap="handleLogout">退出登录</button>
+</view>

@@ -1,26 +1,23 @@
+# 依赖与构建产物
+node_modules/
+dist/
 target/
-!.mvn/wrapper/maven-wrapper.jar
 
+# IDE
 .idea/
-*.iml
-*.ipr
-*.iws
-
-.classpath
-.project
-.settings/
-.factorypath
-
 .vscode/
+*.iml
 
+# 日志与临时文件
 *.log
 *.err
 logs/
 
+# 本地截图
+.screenshots/
+
+# 微信开发者工具私有配置
+project.private.config.json
+
 .DS_Store
 Thumbs.db
-
-*.class
-*.jar
-*.war
-*.ear
