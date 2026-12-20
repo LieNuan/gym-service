@@ -19,5 +19,8 @@ logs/
 # 微信开发者工具私有配置
 project.private.config.json
 
+# 本地后端配置（含数据库、Redis、JWT、微信密钥）
+gym-service/gym-server/src/main/resources/application-dev.yaml
+
 .DS_Store
 Thumbs.db

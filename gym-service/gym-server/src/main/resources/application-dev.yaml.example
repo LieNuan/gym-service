@@ -1,0 +1,30 @@
+# 复制本文件为同目录下的 application-dev.yaml 并填写本地配置
+# application-dev.yaml 已被 .gitignore 忽略，不会提交到仓库
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${DB_URL:jdbc:mysql://localhost:3306/gym-user?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: 0
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 3s
+gym:
+  jwt:
+    secret: ${APP_JWT_SECRET:}
+    expire: 7d
+  admin-jwt:
+    secret: ${ADMIN_JWT_SECRET:}
+    expire: 12h
+  wx:
+    secret: ${WX_APP_SECRET:}
+    appid: ${WX_APP_ID:}
+
+mybatis-plus:
+  configuration:
+    # 开发环境打印真实执行的 SQL，生产环境不要开
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl

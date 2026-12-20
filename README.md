@@ -98,30 +98,21 @@ mysql -uroot -p gym-user < gym-service/db/seed-course-schedule.sql
 
 > 数据库名 `gym-user` 含连字符，SQL 与 JDBC 配置中必须使用反引号包裹。
 
-### 3. 修改后端配置
+### 3. 配置后端
 
-编辑 `gym-service/gym-server/src/main/resources/application-dev.yaml`，将以下配置替换为你本地的环境：
+复制配置模板并按本地环境填写（`application-dev.yaml` 已被 `.gitignore` 忽略，不会提交到仓库）：
 
-```yaml
-spring:
-  datasource:
-    url: jdbc:mysql://localhost:3306/gym-user?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-    username: root
-    password: <你的数据库密码>
-  data:
-    redis:
-      host: localhost
-      port: 6379
-      password: <你的 Redis 密码>
-gym:
-  jwt:
-    secret: <小程序 JWT 密钥>
-  admin-jwt:
-    secret: <管理端 JWT 密钥，需与小程序密钥不同>
-  wx:
-    appid: <你的小程序 AppID>
-    secret: <你的小程序 AppSecret>
+```bash
+cp gym-service/gym-server/src/main/resources/application-dev.yaml.example \
+   gym-service/gym-server/src/main/resources/application-dev.yaml
 ```
+
+需要配置的项：
+
+- 数据库连接：`spring.datasource.url / username / password`
+- Redis：`spring.data.redis.host / port / password`
+- JWT 密钥：`gym.jwt.secret`（小程序端）与 `gym.admin-jwt.secret`（管理端，需与前者不同）
+- 微信小程序：`gym.wx.appid / secret`
 
 ### 4. 启动后端
 
