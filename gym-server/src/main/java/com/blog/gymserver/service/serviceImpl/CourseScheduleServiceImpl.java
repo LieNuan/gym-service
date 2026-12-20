@@ -2,6 +2,7 @@ package com.blog.gymserver.service.serviceImpl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.blog.constant.RedisKeyConstant;
 import com.blog.enums.CoachStatusEnum;
 import com.blog.enums.CourseStatusEnum;
 import com.blog.enums.CourseTypeEnum;
@@ -10,6 +11,7 @@ import com.blog.exception.BusinessException;
 import com.blog.gymserver.mapper.CoachMapper;
 import com.blog.gymserver.mapper.CourseMapper;
 import com.blog.gymserver.mapper.CourseScheduleMapper;
+import com.blog.gymserver.service.AppCacheService;
 import com.blog.gymserver.service.CourseScheduleService;
 import com.blog.pojo.dto.ScheduleBatchCreateDTO;
 import com.blog.pojo.dto.ScheduleCreateDTO;
@@ -20,6 +22,7 @@ import com.blog.pojo.entity.CourseSchedule;
 import com.blog.pojo.vo.ScheduleBatchResultVO;
 import com.blog.pojo.vo.ScheduleVO;
 import com.blog.result.PageResult;
+import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -48,6 +51,8 @@ public class CourseScheduleServiceImpl implements CourseScheduleService {
     private final CourseMapper courseMapper;
 
     private final CoachMapper coachMapper;
+
+    private final AppCacheService appCacheService;
 
     @Override
     public PageResult<ScheduleVO> pageQuery(ScheduleQueryDTO scheduleQueryDTO) {
@@ -217,6 +222,12 @@ public class CourseScheduleServiceImpl implements CourseScheduleService {
     @Override
     public List<ScheduleVO> listByDate(LocalDate date, Integer type) {
         LocalDate targetDate = date == null ? LocalDate.now() : date;
+        // 课程页免登录，缓存按日期+类型共享，30 分钟自动过期
+        String key = RedisKeyConstant.appCacheKey("course:list", targetDate + ":" + (type == null ? "all" : type));
+        List<ScheduleVO> cached = appCacheService.get(key, new TypeReference<List<ScheduleVO>>() {});
+        if (cached != null) {
+            return cached;
+        }
         // [当天0点, 次日0点) 左闭右开区间，只查这一天状态正常的排期，按开始时间正序
         List<CourseSchedule> schedules = courseScheduleMapper.selectList(new LambdaQueryWrapper<CourseSchedule>()
                 .eq(CourseSchedule::getStatus, ScheduleStatusEnum.NORMAL.getCode())
@@ -224,9 +235,11 @@ public class CourseScheduleServiceImpl implements CourseScheduleService {
                 .ge(CourseSchedule::getStartTime, targetDate.atStartOfDay())
                 .lt(CourseSchedule::getStartTime, targetDate.plusDays(1).atStartOfDay())
                 .orderByAsc(CourseSchedule::getStartTime));
-        return schedules.stream()
+        List<ScheduleVO> list = schedules.stream()
                 .map(this::toAppVO)
                 .toList();
+        appCacheService.put(key, list);
+        return list;
     }
 
     /**

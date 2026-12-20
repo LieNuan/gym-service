@@ -2,9 +2,11 @@ package com.blog.gymserver.service.serviceImpl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.blog.constant.RedisKeyConstant;
 import com.blog.enums.CoachStatusEnum;
 import com.blog.exception.BusinessException;
 import com.blog.gymserver.mapper.CoachMapper;
+import com.blog.gymserver.service.AppCacheService;
 import com.blog.gymserver.service.CoachService;
 import com.blog.pojo.dto.CoachCreateDTO;
 import com.blog.pojo.dto.CoachQueryDTO;
@@ -13,6 +15,7 @@ import com.blog.pojo.entity.Coach;
 import com.blog.pojo.vo.AppCoachVO;
 import com.blog.pojo.vo.CoachVO;
 import com.blog.result.PageResult;
+import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -27,6 +30,8 @@ import java.util.List;
 public class CoachServiceImpl implements CoachService {
 
     private final CoachMapper coachMapper;
+
+    private final AppCacheService appCacheService;
 
     @Override
     public PageResult<CoachVO> pageQuery(CoachQueryDTO coachQueryDTO) {
@@ -120,14 +125,22 @@ public class CoachServiceImpl implements CoachService {
 
     @Override
     public List<AppCoachVO> listAppCoaches() {
+        // 教练页免登录，缓存全局共享，30 分钟自动过期
+        String key = RedisKeyConstant.appCacheKey("coach:list", "all");
+        List<AppCoachVO> cached = appCacheService.get(key, new TypeReference<List<AppCoachVO>>() {});
+        if (cached != null) {
+            return cached;
+        }
         // 只查在职教练，排序与管理端一致：sort 升序 + id 降序兜底，避免翻页重复漏数据
         List<Coach> coaches = coachMapper.selectList(new LambdaQueryWrapper<Coach>()
                 .eq(Coach::getStatus, CoachStatusEnum.ON_JOB.getCode())
                 .orderByAsc(Coach::getSort)
                 .orderByDesc(Coach::getId));
-        return coaches.stream()
+        List<AppCoachVO> list = coaches.stream()
                 .map(this::toAppVO)
                 .toList();
+        appCacheService.put(key, list);
+        return list;
     }
 
     //小程序端精简展示对象：手机号、备注等管理字段不暴露
