@@ -10,14 +10,17 @@ import com.blog.enums.ScheduleStatusEnum;
 import com.blog.exception.BusinessException;
 import com.blog.gymserver.mapper.BookingMapper;
 import com.blog.gymserver.mapper.CourseScheduleMapper;
+import com.blog.gymserver.mapper.MemberMapper;
 import com.blog.gymserver.service.BookingService;
 import com.blog.gymserver.utils.MemberGuard;
+import com.blog.pojo.dto.BookingAdminQueryDTO;
 import com.blog.pojo.dto.BookingCancelDTO;
 import com.blog.pojo.dto.BookingCreateDTO;
 import com.blog.pojo.dto.BookingQueryDTO;
 import com.blog.pojo.entity.Booking;
 import com.blog.pojo.entity.CourseSchedule;
 import com.blog.pojo.entity.Member;
+import com.blog.pojo.vo.BookingAdminVO;
 import com.blog.pojo.vo.BookingVO;
 import com.blog.result.PageResult;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +33,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,6 +50,8 @@ public class BookingServiceImpl implements BookingService {
     private final BookingMapper bookingMapper;
 
     private final CourseScheduleMapper courseScheduleMapper;
+
+    private final MemberMapper memberMapper;
 
     private final MemberGuard memberGuard;
 
@@ -241,6 +247,96 @@ public class BookingServiceImpl implements BookingService {
                 .map(Booking::getScheduleId)
                 .distinct()
                 .toList();
+    }
+
+    @Override
+    public PageResult<BookingAdminVO> adminPageQuery(BookingAdminQueryDTO bookingAdminQueryDTO) {
+        long pageNum = bookingAdminQueryDTO.getPage() == null || bookingAdminQueryDTO.getPage() < 1
+                ? 1 : bookingAdminQueryDTO.getPage();
+        long pageSize = bookingAdminQueryDTO.getPageSize() == null || bookingAdminQueryDTO.getPageSize() < 1
+                ? 10 : bookingAdminQueryDTO.getPageSize();
+        if (pageSize > 100) {
+            pageSize = 100;
+        }
+        LambdaQueryWrapper<Booking> wrapper = new LambdaQueryWrapper<>();
+        // 手机号筛选先定位会员，查不到会员直接返回空页
+        if (StringUtils.hasText(bookingAdminQueryDTO.getMobile())) {
+            Member member = memberMapper.selectOne(new LambdaQueryWrapper<Member>()
+                    .eq(Member::getMobile, bookingAdminQueryDTO.getMobile().trim())
+                    .last("limit 1"));
+            if (member == null) {
+                return PageResult.of(List.of(), 0, pageNum, pageSize);
+            }
+            wrapper.eq(Booking::getMemberId, member.getId());
+        }
+        // 日期和课程条件都在排期表上，先查出排期ID再按 schedule_id 过滤预约
+        if (bookingAdminQueryDTO.getDate() != null || bookingAdminQueryDTO.getCourseId() != null) {
+            LambdaQueryWrapper<CourseSchedule> scheduleWrapper = new LambdaQueryWrapper<>();
+            if (bookingAdminQueryDTO.getDate() != null) {
+                scheduleWrapper.ge(CourseSchedule::getStartTime, bookingAdminQueryDTO.getDate().atStartOfDay())
+                        .lt(CourseSchedule::getStartTime, bookingAdminQueryDTO.getDate().plusDays(1).atStartOfDay());
+            }
+            scheduleWrapper.eq(bookingAdminQueryDTO.getCourseId() != null,
+                    CourseSchedule::getCourseId, bookingAdminQueryDTO.getCourseId());
+            List<Long> scheduleIds = courseScheduleMapper.selectList(scheduleWrapper).stream()
+                    .map(CourseSchedule::getId)
+                    .toList();
+            if (scheduleIds.isEmpty()) {
+                return PageResult.of(List.of(), 0, pageNum, pageSize);
+            }
+            wrapper.in(Booking::getScheduleId, scheduleIds);
+        }
+        wrapper.eq(bookingAdminQueryDTO.getStatus() != null, Booking::getStatus, bookingAdminQueryDTO.getStatus())
+                .orderByDesc(Booking::getCreatedAt)
+                .orderByDesc(Booking::getId);
+
+        Page<Booking> page = bookingMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+        List<Booking> records = page.getRecords();
+        if (records.isEmpty()) {
+            return PageResult.of(List.of(), page.getTotal(), page.getCurrent(), page.getSize());
+        }
+        // 批量补排期和会员信息，避免逐条查询
+        Set<Long> scheduleIds = records.stream().map(Booking::getScheduleId).collect(Collectors.toSet());
+        Map<Long, CourseSchedule> scheduleMap = courseScheduleMapper.selectBatchIds(scheduleIds).stream()
+                .collect(Collectors.toMap(CourseSchedule::getId, item -> item));
+        Set<Long> memberIds = records.stream().map(Booking::getMemberId).collect(Collectors.toSet());
+        Map<Long, Member> memberMap = memberMapper.selectBatchIds(memberIds).stream()
+                .collect(Collectors.toMap(Member::getId, item -> item));
+        // 前台核销按上课时间先后处理，页内再按开始时间排一次
+        List<BookingAdminVO> voList = records.stream()
+                .map(item -> toAdminVO(item, scheduleMap.get(item.getScheduleId()), memberMap.get(item.getMemberId())))
+                .sorted(Comparator.comparing(BookingAdminVO::getStartTime,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        return PageResult.of(voList, page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    /**
+     * 预约 + 排期 + 会员合成管理端展示对象
+     */
+    private BookingAdminVO toAdminVO(Booking booking, CourseSchedule schedule, Member member) {
+        BookingAdminVO vo = new BookingAdminVO();
+        vo.setBookingId(booking.getId());
+        vo.setMemberId(booking.getMemberId());
+        if (member != null) {
+            vo.setMemberNo(member.getMemberNo());
+            vo.setNickname(member.getNickname());
+            vo.setMobile(member.getMobile());
+        }
+        vo.setScheduleId(booking.getScheduleId());
+        vo.setStatus(booking.getStatus());
+        vo.setStatusName(BookingStatusEnum.descOf(booking.getStatus()));
+        vo.setCreatedAt(booking.getCreatedAt());
+        if (schedule != null) {
+            vo.setCourseId(schedule.getCourseId());
+            vo.setCourseTypeName(CourseTypeEnum.descOf(schedule.getCourseType()));
+            vo.setCourseName(schedule.getCourseName());
+            vo.setCoachName(schedule.getCoachName());
+            vo.setStartTime(schedule.getStartTime());
+            vo.setEndTime(schedule.getEndTime());
+            vo.setRoom(schedule.getRoom());
+        }
+        return vo;
     }
 
     /**
