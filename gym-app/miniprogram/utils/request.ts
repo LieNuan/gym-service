@@ -22,6 +22,8 @@ export interface RequestOptions {
   /** 是否展示 loading，默认 false */
   loading?: boolean
   loadingText?: string
+  /** 超时时间（毫秒），默认 10000，AI 对话等慢接口可单独调大 */
+  timeout?: number
   /** 失败时是否自动 toast，默认 true */
   showError?: boolean
   /** 内部标记：已重放过一次，避免无限重试 */
@@ -71,6 +73,7 @@ const doRequest = <T>(options: RequestOptions): Promise<T> => {
     needToken = true,
     loading = false,
     loadingText = '加载中...',
+    timeout = 10000,
   } = options
 
   if (loading) {
@@ -93,7 +96,7 @@ const doRequest = <T>(options: RequestOptions): Promise<T> => {
       method,
       data,
       header,
-      timeout: 10000,
+      timeout,
       success(res) {
         const body = res.data as ApiResult<T>
         if (res.statusCode !== 200 || !body || typeof body !== 'object') {

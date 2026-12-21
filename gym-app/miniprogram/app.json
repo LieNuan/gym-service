@@ -5,7 +5,8 @@
     "pages/booking/booking",
     "pages/mine/mine",
     "pages/coach/coach",
-    "pages/profile/profile"
+    "pages/profile/profile",
+    "pages/ai/ai"
   ],
   "window": {
     "navigationBarBackgroundColor": "#111827",
@@ -27,6 +28,10 @@
       {
         "pagePath": "pages/course/course",
         "text": "课程"
+      },
+      {
+        "pagePath": "pages/ai/ai",
+        "text": "AI 助手"
       },
       {
         "pagePath": "pages/booking/booking",
