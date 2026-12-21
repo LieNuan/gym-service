@@ -19,7 +19,7 @@
 
 | 模块 | 技术 |
 |---|---|
-| 后端 | JDK 25、Spring Boot 3.5、MyBatis-Plus 3.5、MySQL、Redis、JWT、Knife4j |
+| 后端 | JDK 25、Spring Boot 3.5、MyBatis-Plus 3.5、MySQL、Redis、RabbitMQ、JWT、Knife4j |
 | 管理后台 | Vue 3、Vite 6、TypeScript、Element Plus、Pinia、Vue Router、Axios |
 | 小程序 | 微信小程序原生框架、TypeScript、Less |
 | 构建 | Maven 3.9.x（避免使用 3.10.x） |
@@ -55,13 +55,13 @@
 
 ### 管理后台
 
-- 首页概览：会员/教练/课程/今日排期/今日签到统计与今日排期列表
+- 首页概览：会员总数/有效会员/今日预约/今日签到/上架课程统计卡片，ECharts 近 7 天预约趋势折线图与会员类型分布饼图，以及今日排期列表
 - 会员管理：分页查询、前台开卡、续费、注销（修改状态，保留历史数据）
 - 教练管理：分页查询、新增、修改、离职
 - 课程管理：分页查询、新增、修改、下架
 - 排期管理：分页查询、单条新建、批量生成一周排期、取消排期（校验教练与场地冲突）
+- 预约管理：按日期/课程/手机号/状态分页查询预约，支持直接核销签到
 - 签到核销：按日期/手机号查询预约并核销课程签到、会员入场签到、签到记录查询
-- 预约查询：管理端预约分页查询，供前台核销使用
 
 ### 小程序端
 
@@ -84,6 +84,7 @@
 - Maven 3.9.x
 - MySQL 8.x
 - Redis
+- RabbitMQ（可用 Docker 启动，带管理界面）
 - Node.js 18+（管理后台）
 - 微信开发者工具（小程序）
 
@@ -98,6 +99,12 @@ mysql -uroot -p gym-user < gym-service/db/seed-course-schedule.sql
 
 > 数据库名 `gym-user` 含连字符，SQL 与 JDBC 配置中必须使用反引号包裹。
 
+启动 RabbitMQ（Docker，管理界面 `http://localhost:15672`，账号密码 `guest / guest`）：
+
+```bash
+docker run -d --name gym-rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
+```
+
 ### 3. 配置后端
 
 复制配置模板并按本地环境填写（`application-dev.yaml` 已被 `.gitignore` 忽略，不会提交到仓库）：
@@ -111,6 +118,7 @@ cp gym-service/gym-server/src/main/resources/application-dev.yaml.example \
 
 - 数据库连接：`spring.datasource.url / username / password`
 - Redis：`spring.data.redis.host / port / password`
+- RabbitMQ：`spring.rabbitmq.host / port / username / password`
 - JWT 密钥：`gym.jwt.secret`（小程序端）与 `gym.admin-jwt.secret`（管理端，需与前者不同）
 - 微信小程序：`gym.wx.appid / secret`
 
@@ -163,6 +171,7 @@ npm run build   # 产物输出到 gym-admin/dist
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/api/admin/auth/login` | 管理员登录 |
+| GET | `/api/admin/dashboard/stats` | 首页统计数据 |
 | GET | `/api/admin/member/page` | 会员分页查询 |
 | GET | `/api/admin/member/{mobile}` | 按手机号查询会员 |
 | POST | `/api/admin/member` | 新增会员（开卡） |
@@ -208,7 +217,8 @@ npm run build   # 产物输出到 gym-admin/dist
 - **软删除/状态保留**：会员注销、教练离职、课程下架、排期取消均只修改状态，不物理删除，保留关联历史数据。
 - **统一异常处理**：业务异常抛 `BusinessException`，由 `GlobalExceptionHandler` 统一转为标准 `Result` 响应；业务异常 `warn` 日志，系统异常 `error` 打印堆栈。
 - **双端鉴权隔离**：管理端与小程序端使用独立的 JWT 密钥、请求头和拦截器，登录态写入 Redis，重新登录后旧 token 立即失效。
-- **免登录列表缓存**：小程序课程排期列表与教练列表接入 Redis 缓存（30 分钟过期）。
+- **免登录列表缓存**：小程序课程排期列表与教练列表接入 Redis 缓存（30 分钟过期），后台修改教练/课程/排期或会员预约/取消时按前缀清理缓存，避免读到旧数据。课程页「已预约场次」按会员+日期缓存 5 分钟，预约/取消/核销/爽约时清理。
+- **预约成功异步通知**：预约事务提交后发送消息到 RabbitMQ（`gym.booking.exchange` → `gym.booking.notify.queue`），消费者异步记录通知日志，后续可扩展微信订阅消息；消费失败重试 3 次后进入死信队列 `gym.booking.notify.dlq`。
 - **定时任务**：课程结束后自动将未签到预约标记为爽约。
 
 ## 数据库表
@@ -225,9 +235,6 @@ npm run build   # 产物输出到 gym-admin/dist
 
 ## 后续规划
 
-- [ ] 后台仪表盘统计接口与 ECharts 图表
-- [ ] 后台独立「预约管理」页面
 - [ ] AI 教练对话（Spring AI + Ollama + SSE 流式输出）
-- [ ] RabbitMQ 异步通知、Elasticsearch 课程/教练搜索
-- [ ] Redis 缓存失效（cache-aside 一致性补全）
+- [ ] Elasticsearch 课程/教练搜索
 - [ ] Docker Compose + Nginx 一键部署

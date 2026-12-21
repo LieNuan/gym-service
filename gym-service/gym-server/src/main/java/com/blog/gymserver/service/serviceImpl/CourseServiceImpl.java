@@ -3,6 +3,7 @@ package com.blog.gymserver.service.serviceImpl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.blog.constant.RedisKeyConstant;
 import com.blog.enums.CoachStatusEnum;
 import com.blog.enums.CourseLevelEnum;
 import com.blog.enums.CourseStatusEnum;
@@ -10,6 +11,7 @@ import com.blog.enums.CourseTypeEnum;
 import com.blog.exception.BusinessException;
 import com.blog.gymserver.mapper.CoachMapper;
 import com.blog.gymserver.mapper.CourseMapper;
+import com.blog.gymserver.service.AppCacheService;
 import com.blog.gymserver.service.CourseService;
 import com.blog.pojo.dto.CourseCreateDTO;
 import com.blog.pojo.dto.CourseQueryDTO;
@@ -40,6 +42,8 @@ public class CourseServiceImpl implements CourseService {
     private final CourseMapper courseMapper;
 
     private final CoachMapper coachMapper;
+
+    private final AppCacheService appCacheService;
 
     @Override
     public PageResult<CourseVO> pageQuery(CourseQueryDTO courseQueryDTO) {
@@ -89,6 +93,7 @@ public class CourseServiceImpl implements CourseService {
         // 新增的课程默认上架
         course.setStatus(CourseStatusEnum.ON_SHELF.getCode());
         courseMapper.insert(course);
+        evictCourseListCache();
         // 遵循教练模块约定：新增只返回自增主键，省掉回查；前端需要完整数据走分页查询
         return course.getId();
     }
@@ -108,6 +113,7 @@ public class CourseServiceImpl implements CourseService {
                 .eq(Course::getId, id)
                 .set(Course::getStatus, CourseStatusEnum.OFF_SHELF.getCode()));
         course.setStatus(CourseStatusEnum.OFF_SHELF.getCode());
+        evictCourseListCache();
         return toVO(course);
     }
 
@@ -133,10 +139,18 @@ public class CourseServiceImpl implements CourseService {
                     .eq(Course::getId, id)
                     .set(Course::getCoachId, null));
         }
+        evictCourseListCache();
         // 用内存数据组装 VO，不再回查数据库
         BeanUtils.copyProperties(courseUpdateDTO, course);
         Map<Long, String> coachNameMap = coach == null ? Map.of() : Map.of(coach.getId(), coach.getName());
         return toVO(course, coachNameMap);
+    }
+
+    /**
+     * 课程信息变更后清理小程序课程页缓存（排期缓存里冗余了课程名称）
+     */
+    private void evictCourseListCache() {
+        appCacheService.deleteByPrefix(RedisKeyConstant.appCacheKeyPrefix("course:list"));
     }
 
     /**

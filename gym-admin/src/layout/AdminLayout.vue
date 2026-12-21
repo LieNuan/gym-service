@@ -65,6 +65,7 @@ const menus = [
   { path: '/coach', title: '教练管理', icon: 'UserFilled' },
   { path: '/course', title: '课程管理', icon: 'Notebook' },
   { path: '/schedule', title: '排期管理', icon: 'Calendar' },
+  { path: '/booking', title: '预约管理', icon: 'Tickets' },
   { path: '/checkin', title: '签到核销', icon: 'CircleCheck' },
 ]
 

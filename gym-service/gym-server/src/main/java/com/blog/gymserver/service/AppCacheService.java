@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.Duration;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -36,11 +37,32 @@ public class AppCacheService {
     }
 
     public void put(String key, Object value) {
+        put(key, value, CACHE_TTL);
+    }
+
+    /**
+     * 自定义过期时间的写入，按会员维度、时效性较强的数据用更短的 TTL
+     */
+    public void put(String key, Object value, Duration ttl) {
         try {
             String json = objectMapper.writeValueAsString(value);
-            redisTemplate.opsForValue().set(key, json, CACHE_TTL);
+            redisTemplate.opsForValue().set(key, json, ttl);
         } catch (Exception e) {
             log.warn("写入缓存失败,key={}", key, e);
+        }
+    }
+
+    /**
+     * 按前缀批量清理缓存（cache-aside）：排期、教练、预约数据变更后调用，避免继续读到旧缓存
+     */
+    public void deleteByPrefix(String prefix) {
+        try {
+            Set<String> keys = redisTemplate.keys(prefix + "*");
+            if (keys != null && !keys.isEmpty()) {
+                redisTemplate.delete(keys);
+            }
+        } catch (Exception e) {
+            log.warn("清理缓存失败,prefix={}", prefix, e);
         }
     }
 }

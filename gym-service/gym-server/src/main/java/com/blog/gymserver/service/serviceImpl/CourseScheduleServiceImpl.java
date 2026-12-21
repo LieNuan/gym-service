@@ -100,6 +100,7 @@ public class CourseScheduleServiceImpl implements CourseScheduleService {
                 scheduleCreateDTO.getStartTime(), endTime);
         schedule.setRemark(scheduleCreateDTO.getRemark() == null ? "" : scheduleCreateDTO.getRemark());
         courseScheduleMapper.insert(schedule);
+        evictCourseListCache();
         return toVO(courseScheduleMapper.selectById(schedule.getId()));
     }
 
@@ -190,6 +191,10 @@ public class CourseScheduleServiceImpl implements CourseScheduleService {
             }
         }
 
+        if (createdCount > 0) {
+            evictCourseListCache();
+        }
+
         ScheduleBatchResultVO result = new ScheduleBatchResultVO();
         result.setCreatedCount(createdCount);
         result.setSkippedCount(skipReasons.size());
@@ -216,6 +221,7 @@ public class CourseScheduleServiceImpl implements CourseScheduleService {
         // 取消是状态变更，不做物理删除，预约表还引用着 schedule_id
         schedule.setStatus(ScheduleStatusEnum.CANCELLED.getCode());
         courseScheduleMapper.updateById(schedule);
+        evictCourseListCache();
         return toVO(schedule);
     }
 
@@ -240,6 +246,13 @@ public class CourseScheduleServiceImpl implements CourseScheduleService {
                 .toList();
         appCacheService.put(key, list);
         return list;
+    }
+
+    /**
+     * 排期数据变更后清理小程序课程页缓存，所有日期/类型的缓存统一按前缀失效
+     */
+    private void evictCourseListCache() {
+        appCacheService.deleteByPrefix(RedisKeyConstant.appCacheKeyPrefix("course:list"));
     }
 
     /**

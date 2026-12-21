@@ -2,11 +2,26 @@ package com.blog.gymserver.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.blog.pojo.entity.Booking;
+import com.blog.pojo.vo.DashboardTrendVO;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Mapper
 public interface BookingMapper extends BaseMapper<Booking> {
+
+    /**
+     * 按天统计区间内的新增预约数，[start, end) 左闭右开
+     */
+    @Select("SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS `date`, COUNT(*) AS `count` FROM t_booking "
+            + "WHERE created_at >= #{start} AND created_at < #{end} "
+            + "GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d')")
+    List<DashboardTrendVO> countDailyCreated(@Param("start") LocalDateTime start,
+                                             @Param("end") LocalDateTime end);
 
     /**
      * 爽约批量标记：课程已结束但状态仍是已预约的，统一改成爽约

@@ -3,6 +3,7 @@ package com.blog.gymserver.service.serviceImpl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.blog.constant.RedisKeyConstant;
 import com.blog.enums.BookingStatusEnum;
 import com.blog.enums.CheckinTypeEnum;
 import com.blog.enums.ScheduleStatusEnum;
@@ -11,6 +12,7 @@ import com.blog.gymserver.mapper.BookingMapper;
 import com.blog.gymserver.mapper.CheckinMapper;
 import com.blog.gymserver.mapper.CourseScheduleMapper;
 import com.blog.gymserver.mapper.MemberMapper;
+import com.blog.gymserver.service.AppCacheService;
 import com.blog.gymserver.service.CheckinService;
 import com.blog.gymserver.utils.MemberGuard;
 import com.blog.pojo.dto.CheckinEntryDTO;
@@ -49,6 +51,8 @@ public class CheckinServiceImpl implements CheckinService {
     private final MemberMapper memberMapper;
 
     private final MemberGuard memberGuard;
+
+    private final AppCacheService appCacheService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -99,6 +103,8 @@ public class CheckinServiceImpl implements CheckinService {
         checkin.setCheckinTime(now);
         checkin.setCreatedAt(now);
         checkinMapper.insert(checkin);
+        // 预约状态变为已签到，清理该会员的已预约排期缓存
+        appCacheService.deleteByPrefix(RedisKeyConstant.bookingBookedKeyPrefix(booking.getMemberId()));
         log.info("课程签到成功，bookingId={}, memberId={}, scheduleId={}", bookingId, booking.getMemberId(), schedule.getId());
         return toVO(checkin, memberMapper.selectById(booking.getMemberId()), schedule);
     }

@@ -4,6 +4,15 @@ spring:
   # 默认激活 dev 环境，打包上线时用 --spring.profiles.active=prod 覆盖
   profiles:
     active: dev
+  rabbitmq:
+    listener:
+      simple:
+        # 消费失败重试 3 次后拒绝，消息进入死信队列，避免无限重回队列
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+        default-requeue-rejected: false
 
 mybatis-plus:
   configuration:

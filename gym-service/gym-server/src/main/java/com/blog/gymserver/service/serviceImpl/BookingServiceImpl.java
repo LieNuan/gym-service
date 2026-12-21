@@ -3,6 +3,8 @@ package com.blog.gymserver.service.serviceImpl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.blog.constant.RedisKeyConstant;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.blog.context.UserContext;
 import com.blog.enums.BookingStatusEnum;
 import com.blog.enums.CourseTypeEnum;
@@ -11,6 +13,9 @@ import com.blog.exception.BusinessException;
 import com.blog.gymserver.mapper.BookingMapper;
 import com.blog.gymserver.mapper.CourseScheduleMapper;
 import com.blog.gymserver.mapper.MemberMapper;
+import com.blog.gymserver.mq.BookingNotifyProducer;
+import com.blog.gymserver.mq.message.BookingNotifyMessage;
+import com.blog.gymserver.service.AppCacheService;
 import com.blog.gymserver.service.BookingService;
 import com.blog.gymserver.utils.MemberGuard;
 import com.blog.pojo.dto.BookingAdminQueryDTO;
@@ -30,6 +35,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -47,6 +53,9 @@ public class BookingServiceImpl implements BookingService {
     /** 默认取消原因，前端不填时兜底 */
     private static final String DEFAULT_CANCEL_REASON = "会员主动取消";
 
+    /** 会员已预约排期缓存 5 分钟过期，预约/取消/核销/爽约时主动清理 */
+    private static final Duration BOOKED_CACHE_TTL = Duration.ofMinutes(5);
+
     private final BookingMapper bookingMapper;
 
     private final CourseScheduleMapper courseScheduleMapper;
@@ -54,6 +63,10 @@ public class BookingServiceImpl implements BookingService {
     private final MemberMapper memberMapper;
 
     private final MemberGuard memberGuard;
+
+    private final AppCacheService appCacheService;
+
+    private final BookingNotifyProducer bookingNotifyProducer;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -126,7 +139,22 @@ public class BookingServiceImpl implements BookingService {
             existed.setCreatedAt(now);
             booking = existed;
         }
+        // 预约成功后剩余名额变化，清理课程页缓存，避免继续展示旧的可约状态
+        evictCourseListCache();
+        evictBookedCache(member.getId());
         log.info("预约成功，memberId={}, scheduleId={}, bookingId={}", member.getId(), schedule.getId(), booking.getId());
+
+        // 预约成功异步通知，事务提交后再发消息，避免回滚时误发
+        BookingNotifyMessage notifyMessage = new BookingNotifyMessage();
+        notifyMessage.setBookingId(booking.getId());
+        notifyMessage.setMemberId(member.getId());
+        notifyMessage.setScheduleId(schedule.getId());
+        notifyMessage.setCourseName(schedule.getCourseName());
+        notifyMessage.setCoachName(schedule.getCoachName());
+        notifyMessage.setStartTime(schedule.getStartTime());
+        notifyMessage.setEndTime(schedule.getEndTime());
+        notifyMessage.setRoom(schedule.getRoom());
+        bookingNotifyProducer.sendAfterCommit(notifyMessage);
         return toVO(booking, schedule);
     }
 
@@ -186,6 +214,9 @@ public class BookingServiceImpl implements BookingService {
         booking.setStatus(BookingStatusEnum.CANCELLED.getCode());
         booking.setCancelTime(now);
         booking.setCancelReason(reason);
+        // 取消后名额回退，清理课程页缓存
+        evictCourseListCache();
+        evictBookedCache(memberId);
         log.info("取消预约成功，memberId={}, bookingId={}, scheduleId={}", memberId, bookingId, schedule.getId());
         return toVO(booking, schedule);
     }
@@ -227,6 +258,12 @@ public class BookingServiceImpl implements BookingService {
             return List.of();
         }
         LocalDate targetDate = date == null ? LocalDate.now() : date;
+        // 按会员+日期缓存，课程页每次加载都会调这个接口，避免重复查排期表和预约表
+        String cacheKey = RedisKeyConstant.bookingBookedKey(memberId, targetDate.toString());
+        List<Long> cached = appCacheService.get(cacheKey, new TypeReference<List<Long>>() {});
+        if (cached != null) {
+            return cached;
+        }
         // [当天0点, 次日0点) 左闭右开区间圈出这一天的排期，避免对时分秒做等值比较
         List<Long> scheduleIds = courseScheduleMapper.selectList(new LambdaQueryWrapper<CourseSchedule>()
                         .ge(CourseSchedule::getStartTime, targetDate.atStartOfDay())
@@ -235,10 +272,12 @@ public class BookingServiceImpl implements BookingService {
                 .map(CourseSchedule::getId)
                 .toList();
         if (scheduleIds.isEmpty()) {
+            // 空结果也缓存，避免当天无排期时每次都查库
+            appCacheService.put(cacheKey, List.of(), BOOKED_CACHE_TTL);
             return List.of();
         }
         // 已签到也算占了名额，重复预约时要一起拦
-        return bookingMapper.selectList(new LambdaQueryWrapper<Booking>()
+        List<Long> bookedIds = bookingMapper.selectList(new LambdaQueryWrapper<Booking>()
                         .eq(Booking::getMemberId, memberId)
                         .in(Booking::getScheduleId, scheduleIds)
                         .in(Booking::getStatus, Arrays.asList(BookingStatusEnum.BOOKED.getCode(),
@@ -247,6 +286,8 @@ public class BookingServiceImpl implements BookingService {
                 .map(Booking::getScheduleId)
                 .distinct()
                 .toList();
+        appCacheService.put(cacheKey, bookedIds, BOOKED_CACHE_TTL);
+        return bookedIds;
     }
 
     @Override
@@ -309,6 +350,20 @@ public class BookingServiceImpl implements BookingService {
                         Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
         return PageResult.of(voList, page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    /**
+     * 预约/取消导致排期剩余名额变化，清理小程序课程页缓存
+     */
+    private void evictCourseListCache() {
+        appCacheService.deleteByPrefix(RedisKeyConstant.appCacheKeyPrefix("course:list"));
+    }
+
+    /**
+     * 清理某会员所有日期的已预约排期缓存（预约、取消、核销、爽约都会改变结果）
+     */
+    private void evictBookedCache(Long memberId) {
+        appCacheService.deleteByPrefix(RedisKeyConstant.bookingBookedKeyPrefix(memberId));
     }
 
     /**

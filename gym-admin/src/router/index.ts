@@ -44,6 +44,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '排期管理', icon: 'Calendar' },
       },
       {
+        path: 'booking',
+        name: 'booking',
+        component: () => import('@/views/Booking.vue'),
+        meta: { title: '预约管理', icon: 'Tickets' },
+      },
+      {
         path: 'checkin',
         name: 'checkin',
         component: () => import('@/views/Checkin.vue'),

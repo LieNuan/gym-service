@@ -267,3 +267,26 @@ export interface CheckinQuery {
   checkinType?: number | null
   date?: string
 }
+
+// ---------- 首页统计 ----------
+
+export interface DashboardTrendVO {
+  date: string
+  count: number
+}
+
+export interface MemberTypeStatVO {
+  memberType: number
+  memberTypeName: string
+  count: number
+}
+
+export interface DashboardStatsVO {
+  memberTotal: number
+  activeMemberCount: number
+  todayBookingCount: number
+  todayCheckinCount: number
+  courseCount: number
+  bookingTrend: DashboardTrendVO[]
+  memberTypeDistribution: MemberTypeStatVO[]
+}

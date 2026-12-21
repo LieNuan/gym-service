@@ -80,6 +80,7 @@ public class CoachServiceImpl implements CoachService {
         coach.setSort(coach.getSort() == null ? 0 : coach.getSort());
         coach.setStatus(CoachStatusEnum.ON_JOB.getCode());
         coachMapper.insert(coach);
+        evictAppCache();
         // 自增 id 会被回填，但 createdAt/updatedAt 是数据库默认值，实体里还是 null，需要回查一次,
         // nb
         return toVO(coachMapper.selectById(coach.getId()));
@@ -98,6 +99,7 @@ public class CoachServiceImpl implements CoachService {
         // 离职是状态变更，不做物理删除，排期和预约还在引用这个 id
         coach.setStatus(CoachStatusEnum.RESIGNED.getCode());
         coachMapper.updateById(coach);
+        evictAppCache();
         return toVO(coach);
     }
 
@@ -120,6 +122,7 @@ public class CoachServiceImpl implements CoachService {
         BeanUtils.copyProperties(coachUpdateDTO,coach);
         coach.setMobile(mobile);
         coachMapper.updateById(coach);
+        evictAppCache();
         return toVO(coach);
     }
 
@@ -141,6 +144,14 @@ public class CoachServiceImpl implements CoachService {
                 .toList();
         appCacheService.put(key, list);
         return list;
+    }
+
+    /**
+     * 教练数据变更后清理小程序端缓存：教练列表缓存，以及冗余了教练姓名的排期缓存
+     */
+    private void evictAppCache() {
+        appCacheService.deleteByPrefix(RedisKeyConstant.appCacheKeyPrefix("coach:list"));
+        appCacheService.deleteByPrefix(RedisKeyConstant.appCacheKeyPrefix("course:list"));
     }
 
     //小程序端精简展示对象：手机号、备注等管理字段不暴露

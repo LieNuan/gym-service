@@ -10,6 +10,21 @@ public class RedisKeyConstant {
         return APP_CACHE_PREFIX+biz+":"+param;
     }
 
+    //某类业务缓存的统一前缀，数据变更时按前缀批量清理
+    public static String appCacheKeyPrefix(String biz){
+        return APP_CACHE_PREFIX+biz+":";
+    }
+
+    //会员某天已预约排期缓存的 key：app:cache:booking:booked:{memberId}:{date}
+    public static String bookingBookedKey(Long memberId,String date){
+        return bookingBookedKeyPrefix(memberId)+date;
+    }
+
+    //清理某会员已预约排期缓存的前缀
+    public static String bookingBookedKeyPrefix(Long memberId){
+        return appCacheKeyPrefix("booking:booked:"+memberId);
+    }
+
     private static final String LOGIN_TOKEN_PREFIX = "login:token:";
     // 管理端登录态与小程序端 key 前缀分开，互不干扰，也避免两端 token 串用
     private static final String ADMIN_TOKEN_PREFIX = "admin:token:";
