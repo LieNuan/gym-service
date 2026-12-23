@@ -1,5 +1,11 @@
 <!--pages/ai/ai.wxml--><!-- AI 助手对话页 -->
 <view class="chat-page">
+  <view class="chat-header">
+    <view
+      class="new-chat-btn {{sending ? 'new-chat-btn-disabled' : ''}}"
+      bindtap="handleNewChat"
+    >新对话</view>
+  </view>
   <scroll-view class="chat-scroll" scroll-y scroll-into-view="{{scrollTo}}" scroll-with-animation>
     <view class="message-list">
       <view

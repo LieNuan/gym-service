@@ -38,4 +38,10 @@ public class RedisKeyConstant {
         return ADMIN_TOKEN_PREFIX + adminId;
     }
 
+    private static final String AI_MEMORY_PREFIX = "ai:memory:";
+
+    //会员某次会话的ai对话记忆"ai:memory:{memberId}:{sessionId}"
+    public static String aiMemoryKey(Long memberId, String sessionId) {
+        return AI_MEMORY_PREFIX + memberId + ":" + sessionId;
+    }
 }
