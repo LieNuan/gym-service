@@ -79,19 +79,6 @@
 
 ## 快速开始
 
-### 0. Docker Compose 一键部署（可选）
-
-本地不想逐个装中间件的话，可以直接用 Docker 一键起全套（MySQL、Redis、后端、Nginx 管理后台）：
-
-```bash
-cp .env.example .env   # 填写数据库密码、JWT 密钥、微信与 DeepSeek 密钥
-docker compose up -d --build
-```
-
-- 管理后台：`http://localhost`（Nginx 托管并反向代理 `/api`）
-- 后端与接口文档：`http://localhost:8080/doc.html`
-- MySQL 首次启动自动建库建表并导入课程/排期种子数据，数据持久化在 Docker 卷中
-
 ### 1. 环境准备
 
 - JDK 25

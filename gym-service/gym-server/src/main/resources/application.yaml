@@ -1,7 +1,7 @@
 spring:
   application:
     name: gym-server
-  # 默认激活 dev 环境，打包上线时用 --spring.profiles.active=prod 覆盖
+  # 默认激活 dev 环境
   profiles:
     active: dev
 
