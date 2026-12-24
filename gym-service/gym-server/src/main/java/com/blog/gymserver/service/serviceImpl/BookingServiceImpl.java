@@ -13,8 +13,6 @@ import com.blog.exception.BusinessException;
 import com.blog.gymserver.mapper.BookingMapper;
 import com.blog.gymserver.mapper.CourseScheduleMapper;
 import com.blog.gymserver.mapper.MemberMapper;
-import com.blog.gymserver.mq.BookingNotifyProducer;
-import com.blog.gymserver.mq.message.BookingNotifyMessage;
 import com.blog.gymserver.service.AppCacheService;
 import com.blog.gymserver.service.BookingService;
 import com.blog.gymserver.utils.MemberGuard;
@@ -65,8 +63,6 @@ public class BookingServiceImpl implements BookingService {
     private final MemberGuard memberGuard;
 
     private final AppCacheService appCacheService;
-
-    private final BookingNotifyProducer bookingNotifyProducer;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -143,18 +139,6 @@ public class BookingServiceImpl implements BookingService {
         evictCourseListCache();
         evictBookedCache(member.getId());
         log.info("预约成功，memberId={}, scheduleId={}, bookingId={}", member.getId(), schedule.getId(), booking.getId());
-
-        // 预约成功异步通知，事务提交后再发消息，避免回滚时误发
-        BookingNotifyMessage notifyMessage = new BookingNotifyMessage();
-        notifyMessage.setBookingId(booking.getId());
-        notifyMessage.setMemberId(member.getId());
-        notifyMessage.setScheduleId(schedule.getId());
-        notifyMessage.setCourseName(schedule.getCourseName());
-        notifyMessage.setCoachName(schedule.getCoachName());
-        notifyMessage.setStartTime(schedule.getStartTime());
-        notifyMessage.setEndTime(schedule.getEndTime());
-        notifyMessage.setRoom(schedule.getRoom());
-        bookingNotifyProducer.sendAfterCommit(notifyMessage);
         return toVO(booking, schedule);
     }
 

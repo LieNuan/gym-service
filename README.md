@@ -19,7 +19,7 @@
 
 | 模块 | 技术 |
 |---|---|
-| 后端 | JDK 25、Spring Boot 3.5、MyBatis-Plus 3.5、MySQL、Redis、RabbitMQ、Spring AI（DeepSeek）、JWT、Knife4j |
+| 后端 | JDK 25、Spring Boot 3.5、MyBatis-Plus 3.5、MySQL、Redis、Spring AI（DeepSeek）、JWT、Knife4j |
 | 管理后台 | Vue 3、Vite 6、TypeScript、Element Plus、Pinia、Vue Router、Axios |
 | 小程序 | 微信小程序原生框架、TypeScript、Less |
 | 构建 | Maven 3.9.x（避免使用 3.10.x） |
@@ -81,7 +81,7 @@
 
 ### 0. Docker Compose 一键部署（可选）
 
-本地不想逐个装中间件的话，可以直接用 Docker 一键起全套（MySQL、Redis、RabbitMQ、后端、Nginx 管理后台）：
+本地不想逐个装中间件的话，可以直接用 Docker 一键起全套（MySQL、Redis、后端、Nginx 管理后台）：
 
 ```bash
 cp .env.example .env   # 填写数据库密码、JWT 密钥、微信与 DeepSeek 密钥
@@ -98,7 +98,6 @@ docker compose up -d --build
 - Maven 3.9.x
 - MySQL 8.x
 - Redis
-- RabbitMQ（可用 Docker 启动，带管理界面）
 - Node.js 18+（管理后台）
 - 微信开发者工具（小程序）
 
@@ -113,12 +112,6 @@ mysql -uroot -p gym-user < gym-service/db/seed-course-schedule.sql
 
 > 数据库名 `gym-user` 含连字符，SQL 与 JDBC 配置中必须使用反引号包裹。
 
-启动 RabbitMQ（Docker，管理界面 `http://localhost:15672`，账号密码 `guest / guest`）：
-
-```bash
-docker run -d --name gym-rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
-```
-
 ### 3. 配置后端
 
 复制配置模板并按本地环境填写（`application-dev.yaml` 已被 `.gitignore` 忽略，不会提交到仓库）：
@@ -132,7 +125,6 @@ cp gym-service/gym-server/src/main/resources/application-dev.yaml.example \
 
 - 数据库连接：`spring.datasource.url / username / password`
 - Redis：`spring.data.redis.host / port / password`
-- RabbitMQ：`spring.rabbitmq.host / port / username / password`
 - JWT 密钥：`gym.jwt.secret`（小程序端）与 `gym.admin-jwt.secret`（管理端，需与前者不同）
 - 微信小程序：`gym.wx.appid / secret`
 
@@ -237,7 +229,6 @@ npm run build   # 产物输出到 gym-admin/dist
 - **统一异常处理**：业务异常抛 `BusinessException`，由 `GlobalExceptionHandler` 统一转为标准 `Result` 响应；业务异常 `warn` 日志，系统异常 `error` 打印堆栈。
 - **双端鉴权隔离**：管理端与小程序端使用独立的 JWT 密钥、请求头和拦截器，登录态写入 Redis，重新登录后旧 token 立即失效。
 - **免登录列表缓存**：小程序课程排期列表与教练列表接入 Redis 缓存（30 分钟过期），后台修改教练/课程/排期或会员预约/取消时按前缀清理缓存，避免读到旧数据。课程页「已预约场次」按会员+日期缓存 5 分钟，预约/取消/核销/爽约时清理。
-- **预约成功异步通知**：预约事务提交后发送消息到 RabbitMQ（`gym.booking.exchange` → `gym.booking.notify.queue`），消费者异步记录通知日志，后续可扩展微信订阅消息；消费失败重试 3 次后进入死信队列 `gym.booking.notify.dlq`。
 - **AI 智能助手**：Spring AI 对接 DeepSeek（OpenAI 兼容协议），注册课程查询工具（Function Calling），模型基于真实数据库回答课程类问题；对话通过 `SseEmitter` 流式输出，回复完成后整体落库。
 - **AI 会话记忆**：`t_ai_session` / `t_ai_message` 两张表持久化完整对话历史，每轮对话成功后即时追加写库；给模型的短期上下文只缓存最近 20 条到 Redis；会话查询统一 `member_id + session_id` 双条件防越权。
 - **定时任务**：课程结束后自动将未签到预约标记为爽约。
