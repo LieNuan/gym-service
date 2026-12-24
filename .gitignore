@@ -22,5 +22,8 @@ project.private.config.json
 # 本地后端配置（含数据库、Redis、JWT、微信密钥）
 gym-service/gym-server/src/main/resources/application-dev.yaml
 
+# Docker 部署的环境变量文件（密码与密钥，从 .env.example 复制填写）
+.env
+
 .DS_Store
 Thumbs.db
