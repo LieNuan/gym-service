@@ -1,6 +1,7 @@
 <!--pages/ai/ai.wxml--><!-- AI 助手对话页 -->
 <view class="chat-page">
   <view class="chat-header">
+    <view class="history-btn" bindtap="openHistory">历史会话</view>
     <view
       class="new-chat-btn {{sending ? 'new-chat-btn-disabled' : ''}}"
       bindtap="handleNewChat"
@@ -14,17 +15,13 @@
         id="msg-{{item.id}}"
         class="msg-row {{item.role === 'user' ? 'msg-row-user' : ''}}"
       >
-        <view class="bubble {{item.role === 'user' ? 'bubble-user' : 'bubble-assistant'}}">
-          <text user-select>{{item.content}}</text>
-        </view>
-      </view>
-
-      <!-- AI 思考中占位 -->
-      <view wx:if="{{sending}}" id="msg-thinking" class="msg-row">
-        <view class="bubble bubble-assistant thinking">
-          <view class="dot"></view>
-          <view class="dot"></view>
-          <view class="dot"></view>
+        <view class="bubble {{item.role === 'user' ? 'bubble-user' : 'bubble-assistant'}} {{item.role === 'assistant' && !item.content && sending ? 'thinking' : ''}}">
+          <block wx:if="{{item.role === 'assistant' && !item.content && sending}}">
+            <view class="dot"></view>
+            <view class="dot"></view>
+            <view class="dot"></view>
+          </block>
+          <text wx:else user-select>{{item.content}}</text>
         </view>
       </view>
     </view>

@@ -2,7 +2,7 @@
 -- 24hFitness 数据库建表脚本
 -- 库名：gym-user（含连字符，所有 SQL 中必须用反引号包裹）
 -- 字符集：utf8mb4 / utf8mb4_0900_ai_ci（MySQL 8.0）
--- 表清单：t_member、t_coach、t_course、t_course_schedule、t_booking、t_checkin
+-- 表清单：t_member、t_coach、t_course、t_course_schedule、t_booking、t_checkin、t_admin_user、t_ai_session、t_ai_message
 -- =============================================================
 
 CREATE DATABASE IF NOT EXISTS `gym-user`
@@ -166,3 +166,33 @@ CREATE TABLE IF NOT EXISTS `t_admin_user` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_username` (`username`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='后台管理员表';
+
+-- -------------------------------------------------------------
+-- 8. AI 会话表
+-- 归属校验统一使用 member_id + session_id 双条件
+-- -------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `t_ai_session` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `member_id` bigint unsigned NOT NULL COMMENT '会员ID',
+  `session_id` varchar(64) NOT NULL COMMENT '会话ID',
+  `title` varchar(64) NOT NULL DEFAULT '' COMMENT '会话标题',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_member_session` (`member_id`,`session_id`),
+  KEY `idx_member_updated` (`member_id`,`updated_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='AI 会话表';
+
+-- -------------------------------------------------------------
+-- 9. AI 消息流水表
+-- 每轮对话成功后即时追加一条，禁止整段 JSON 存储
+-- -------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `t_ai_message` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `session_id` varchar(64) NOT NULL COMMENT '会话ID',
+  `role` varchar(16) NOT NULL COMMENT '角色：user 用户 assistant 助手',
+  `content` text NOT NULL COMMENT '消息内容',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_session_id` (`session_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='AI 消息流水表';

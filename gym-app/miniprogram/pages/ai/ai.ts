@@ -1,5 +1,6 @@
 // pages/ai/ai.ts
-import { request } from '../../utils/request'
+import { request, streamRequest } from '../../utils/request'
+import type { StreamHandle } from '../../utils/request'
 import { getAiSessionId, saveAiSessionId } from '../../utils/storage'
 
 interface ChatMessage {
@@ -8,12 +9,19 @@ interface ChatMessage {
   content: string
 }
 
-interface AiChatResult {
-  reply: string
+interface AiMessageItem {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+  createdAt: string
 }
 
 // 已存在的消息 id：1 是欢迎语，新消息从 2 开始递增
 let nextMessageId = 2
+
+// 当前进行中的流式请求与渲染定时器，页面卸载时需要清理
+let activeStream: StreamHandle | null = null
+let cancelStreamRender: (() => void) | null = null
 
 // 生成会话 ID：只含字母、数字、下划线，符合后端 sessionId 格式校验
 const createSessionId = () => {
@@ -36,17 +44,59 @@ Page({
     sessionId: '',
   },
 
-  onLoad() {
+  onShow() {
+    if (this.data.sending) {
+      return
+    }
+    this.syncSession()
+  },
+
+  /** 读取当前会话 ID，并从后端拉取该会话的历史消息 */
+  async syncSession() {
     const saved = getAiSessionId()
     const sessionId = saved || createSessionId()
     if (!saved) {
       saveAiSessionId(sessionId)
     }
     this.setData({ sessionId })
+    try {
+      const list = await request<AiMessageItem[]>({
+        url: `/api/app/ai/sessions/${encodeURIComponent(sessionId)}/messages`,
+        showError: false,
+      })
+      // 请求返回时如果会话已切换，丢弃旧结果
+      if (this.data.sessionId !== sessionId) {
+        return
+      }
+      const messages: ChatMessage[] = [welcomeMessage()]
+      let messageId = 2
+      ;(list || []).forEach((item) => {
+        messages.push({
+          id: messageId++,
+          role: item.role === 'user' ? 'user' : 'assistant',
+          content: item.content,
+        })
+      })
+      nextMessageId = messageId
+      const lastId = messages[messages.length - 1].id
+      this.setData({
+        messages,
+        scrollTo: `msg-${lastId}`,
+      })
+    } catch (err) {
+      // 未登录或网络异常时保留当前页面内容，不影响继续输入
+    }
   },
 
   handleInput(e: WechatMiniprogram.Input) {
     this.setData({ inputValue: e.detail.value })
+  },
+
+  openHistory() {
+    if (this.data.sending) {
+      return
+    }
+    wx.navigateTo({ url: '/pages/ai-history/ai-history' })
   },
 
   async handleSend() {
@@ -63,55 +113,115 @@ Page({
       role: 'user',
       content: text,
     }
+    const assistantId = nextMessageId++
+    const assistantMessage: ChatMessage = {
+      id: assistantId,
+      role: 'assistant',
+      content: '',
+    }
     this.setData({
-      messages: this.data.messages.concat(userMessage),
+      messages: this.data.messages.concat(userMessage, assistantMessage),
       inputValue: '',
       sending: true,
-      scrollTo: 'msg-thinking',
+      scrollTo: `msg-${assistantId}`,
     })
-    try {
-      // AI 回复较慢，单独把超时调到 60 秒，避免默认 10 秒超时误报
-      const result = await request<AiChatResult>({
-        url: '/api/app/ai/chat',
-        method: 'POST',
-        data: { message: text, sessionId: this.data.sessionId },
-        timeout: 60000,
-        showError: false,
-      })
-      const assistantMessage: ChatMessage = {
-        id: nextMessageId++,
-        role: 'assistant',
-        content: (result && result.reply) || '抱歉，我暂时没有想好怎么回答，换个问法试试？',
+
+    let content = ''
+    let lastRender = 0
+    let renderTimer: ReturnType<typeof setTimeout> | null = null
+
+    const flush = () => {
+      if (renderTimer) {
+        clearTimeout(renderTimer)
+        renderTimer = null
       }
-      this.setData({
-        messages: this.data.messages.concat(assistantMessage),
-        sending: false,
-        scrollTo: `msg-${assistantMessage.id}`,
-      })
-    } catch (err) {
-      this.setData({ sending: false })
-      const message = (err as Error).message || 'AI 助手暂时无法回复，请稍后重试'
-      wx.showToast({ title: message, icon: 'none' })
+      const index = this.data.messages.findIndex((item) => item.id === assistantId)
+      if (index < 0) {
+        return
+      }
+      const messages = this.data.messages.slice()
+      messages[index] = { ...messages[index], content }
+      this.setData({ messages, scrollTo: `msg-${assistantId}` })
+    }
+
+    // 按 80ms 节流刷新，避免每个 token 都 setData 导致页面卡顿
+    const scheduleFlush = () => {
+      const now = Date.now()
+      if (now - lastRender >= 80) {
+        lastRender = now
+        flush()
+        return
+      }
+      if (!renderTimer) {
+        renderTimer = setTimeout(() => {
+          lastRender = Date.now()
+          flush()
+        }, 80)
+      }
+    }
+
+    cancelStreamRender = () => {
+      if (renderTimer) {
+        clearTimeout(renderTimer)
+        renderTimer = null
+      }
+    }
+
+    activeStream = streamRequest({
+      url: '/api/app/ai/chat/stream',
+      method: 'POST',
+      data: { message: text, sessionId: this.data.sessionId },
+      timeout: 60000,
+      onMessage: (chunk) => {
+        content += chunk
+        scheduleFlush()
+      },
+      onDone: () => {
+        activeStream = null
+        cancelStreamRender = null
+        if (!content) {
+          content = '抱歉，我暂时没有想好怎么回答，换个问法试试？'
+        }
+        flush()
+        this.setData({ sending: false })
+      },
+      onError: (message) => {
+        activeStream = null
+        cancelStreamRender = null
+        if (renderTimer) {
+          clearTimeout(renderTimer)
+          renderTimer = null
+        }
+        if (!content) {
+          // 没生成任何内容就失败，移除占位气泡
+          const messages = this.data.messages.filter((item) => item.id !== assistantId)
+          this.setData({ messages, sending: false })
+        } else {
+          // 已生成部分内容则保留在页面上
+          flush()
+          this.setData({ sending: false })
+        }
+        wx.showToast({ title: message || 'AI 助手暂时无法回复，请稍后重试', icon: 'none' })
+      },
+    })
+  },
+
+  onUnload() {
+    if (cancelStreamRender) {
+      cancelStreamRender()
+      cancelStreamRender = null
+    }
+    if (activeStream) {
+      activeStream.abort()
+      activeStream = null
     }
   },
 
-  async handleNewChat() {
+  handleNewChat() {
     if (this.data.sending) {
       return
     }
-    const oldSessionId = this.data.sessionId
-    // 清空上一段会话的服务端记忆，失败不阻塞新对话（旧记忆 30 分钟后也会自动过期）
-    if (oldSessionId) {
-      try {
-        await request<void>({
-          url: `/api/app/ai/memory?sessionId=${encodeURIComponent(oldSessionId)}`,
-          method: 'DELETE',
-          showError: false,
-        })
-      } catch (err) {
-        // 忽略清理失败
-      }
-    }
+    // 新建会话只切换 sessionId，旧会话保留在历史记录中
     const sessionId = createSessionId()
     saveAiSessionId(sessionId)
     nextMessageId = 2

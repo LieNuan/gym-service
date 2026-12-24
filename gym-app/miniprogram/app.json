@@ -6,7 +6,8 @@
     "pages/mine/mine",
     "pages/coach/coach",
     "pages/profile/profile",
-    "pages/ai/ai"
+    "pages/ai/ai",
+    "pages/ai-history/ai-history"
   ],
   "window": {
     "navigationBarBackgroundColor": "#111827",
