@@ -19,7 +19,7 @@
 
 | 模块 | 技术 |
 |---|---|
-| 后端 | JDK 25、Spring Boot 3.5、MyBatis-Plus 3.5、MySQL、Redis、RabbitMQ、JWT、Knife4j |
+| 后端 | JDK 25、Spring Boot 3.5、MyBatis-Plus 3.5、MySQL、Redis、RabbitMQ、Spring AI（DeepSeek）、JWT、Knife4j |
 | 管理后台 | Vue 3、Vite 6、TypeScript、Element Plus、Pinia、Vue Router、Axios |
 | 小程序 | 微信小程序原生框架、TypeScript、Less |
 | 构建 | Maven 3.9.x（避免使用 3.10.x） |
@@ -71,12 +71,26 @@
 - 课程页：按日期查看排期、约课、取消预约
 - 我的预约：预约记录与取消
 - 教练列表
+- AI 助手：Spring AI 对接 DeepSeek，支持课程查询工具调用、SSE 流式输出、多会话历史记录
 
 ### 后端定时任务
 
 - `NoShowMarkTask`：课程结束后将未签到的预约自动标记为爽约
 
 ## 快速开始
+
+### 0. Docker Compose 一键部署（可选）
+
+本地不想逐个装中间件的话，可以直接用 Docker 一键起全套（MySQL、Redis、RabbitMQ、后端、Nginx 管理后台）：
+
+```bash
+cp .env.example .env   # 填写数据库密码、JWT 密钥、微信与 DeepSeek 密钥
+docker compose up -d --build
+```
+
+- 管理后台：`http://localhost`（Nginx 托管并反向代理 `/api`）
+- 后端与接口文档：`http://localhost:8080/doc.html`
+- MySQL 首次启动自动建库建表并导入课程/排期种子数据，数据持久化在 Docker 卷中
 
 ### 1. 环境准备
 
@@ -209,6 +223,11 @@ npm run build   # 产物输出到 gym-admin/dist
 | POST | `/api/app/booking/{id}/cancel` | 取消预约 |
 | GET | `/api/app/booking` | 我的预约分页查询 |
 | GET | `/api/app/booking/booked` | 查询指定日期已预约排期 ID |
+| POST | `/api/app/ai/chat` | 发送消息给 AI 助手（同步回复） |
+| POST | `/api/app/ai/chat/stream` | 发送消息给 AI 助手（SSE 流式回复） |
+| DELETE | `/api/app/ai/memory` | 清空当前会话记忆 |
+| GET | `/api/app/ai/sessions` | 历史会话列表 |
+| GET | `/api/app/ai/sessions/{sessionId}/messages` | 指定会话的历史消息 |
 
 ## 核心设计说明
 
@@ -219,6 +238,8 @@ npm run build   # 产物输出到 gym-admin/dist
 - **双端鉴权隔离**：管理端与小程序端使用独立的 JWT 密钥、请求头和拦截器，登录态写入 Redis，重新登录后旧 token 立即失效。
 - **免登录列表缓存**：小程序课程排期列表与教练列表接入 Redis 缓存（30 分钟过期），后台修改教练/课程/排期或会员预约/取消时按前缀清理缓存，避免读到旧数据。课程页「已预约场次」按会员+日期缓存 5 分钟，预约/取消/核销/爽约时清理。
 - **预约成功异步通知**：预约事务提交后发送消息到 RabbitMQ（`gym.booking.exchange` → `gym.booking.notify.queue`），消费者异步记录通知日志，后续可扩展微信订阅消息；消费失败重试 3 次后进入死信队列 `gym.booking.notify.dlq`。
+- **AI 智能助手**：Spring AI 对接 DeepSeek（OpenAI 兼容协议），注册课程查询工具（Function Calling），模型基于真实数据库回答课程类问题；对话通过 `SseEmitter` 流式输出，回复完成后整体落库。
+- **AI 会话记忆**：`t_ai_session` / `t_ai_message` 两张表持久化完整对话历史，每轮对话成功后即时追加写库；给模型的短期上下文只缓存最近 20 条到 Redis；会话查询统一 `member_id + session_id` 双条件防越权。
 - **定时任务**：课程结束后自动将未签到预约标记为爽约。
 
 ## 数据库表
@@ -232,9 +253,5 @@ npm run build   # 产物输出到 gym-admin/dist
 | `t_booking` | 课程预约表（`member_id + schedule_id` 唯一） |
 | `t_checkin` | 签到记录表 |
 | `t_admin_user` | 管理员表 |
-
-## 后续规划
-
-- [ ] AI 教练对话（Spring AI + Ollama + SSE 流式输出）
-- [ ] Elasticsearch 课程/教练搜索
-- [ ] Docker Compose + Nginx 一键部署
+| `t_ai_session` | AI 会话表（member_id + session_id） |
+| `t_ai_message` | AI 消息流水表（session_id、role、content） |
