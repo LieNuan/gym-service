@@ -5,6 +5,10 @@ spring:
   profiles:
     active: dev
 
+# 项目版本号，供启动 banner 中的 ${gym.version} 占位符读取
+gym:
+  version: 1.0.0
+
 mybatis-plus:
   configuration:
     # 数据库下划线字段自动映射到实体驼峰属性
